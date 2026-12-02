@@ -19,6 +19,7 @@ PAGES = [
     ("status", "Status", "status_gui"),
     ("appearance", "Appearance", "appearance_gui"),
     ("desktop", "Desktop", "desktop_gui"),
+    ("dotfiles", "Dotfiles", "dotfiles_gui"),
     ("dm", "Display manager", "display_manager_gui"),
     ("drivers", "Drivers", "drivers_gui"),
     ("kernels", "Kernels", "kernel_gui"),
@@ -33,6 +34,7 @@ PAGES = [
     ("shells", "Shells", "shell_gui"),
     ("software", "Software", "software_gui"),
     ("users", "Users & groups", "users_gui"),
+    ("wallpapers", "Wallpapers", "wallpapers_gui"),
 ]
 
 

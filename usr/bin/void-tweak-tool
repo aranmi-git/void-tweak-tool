@@ -33,7 +33,7 @@ if [ -n "$DISPLAY" ] && [ -z "$XAUTHORITY" ] && [ -f "$HOME/.Xauthority" ]; then
 fi
 
 pkexec "$HELPER" "${DISPLAY:--}" "${XAUTHORITY:--}" "${WAYLAND_DISPLAY:--}" "${XDG_RUNTIME_DIR:--}" \
-    "${XDG_SESSION_TYPE:--}" "${XDG_CURRENT_DESKTOP:--}" "${LANG:--}" "$@"
+    "${XDG_SESSION_TYPE:--}" "${XDG_CURRENT_DESKTOP:--}" "${LANG:--}" "${DBUS_SESSION_BUS_ADDRESS:--}" "$@"
 rc=$?
 # 126 = the user dismissed the password dialog; 127 = polkit could not authorise at all
 if [ $rc -eq 127 ]; then

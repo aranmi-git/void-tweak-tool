@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026.12.02 — 1.1.0
+
+### New
+- **Wallpapers page:** browser with thumbnails, one-click setter for every Void desktop and window manager, LightDM login background, downloadable packs, xbps wallpaper packages and tools.
+- 11 original wallpapers (CC0), plus the bundled sheepla and lisp-alien CC0 sets.
+- **Dotfiles page:** starter configs for 16 programs, colour themes (16 schemes × up to 8 apps), bash/fish extras, Starship and fastfetch presets, Neovim starters, Oh my tmux!.
+- **GRUB boot themes** on the Appearance page.
+- `CREDITS.md` lists every third-party source and its license.
+
+### Technical Details
+- The launcher passes the session D-Bus address, so the wallpaper and presets run as your user, not as root.
+- Downloads use sparse git clones (only the listed folders). All 91 theme URLs were checked when this release was made.
+
 ## 2026.12.02 — 1.0.0
 
 ### Installation

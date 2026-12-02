@@ -51,12 +51,14 @@ done
 if [ "$ACTION" = "uninstall" ]; then
     header "Removing Void Linux Tweak Tool"
     rm -rf "$PREFIX/share/void-tweak-tool" "$PREFIX/libexec/void-tweak-tool"
+    rm -f "$PREFIX/share/backgrounds/void-tweak-tool"
     rm -f "$PREFIX/bin/void-tweak-tool" "$PREFIX/bin/vtt" \
           "$PREFIX/share/applications/void-tweak-tool.desktop" \
           "$PREFIX/share/polkit-1/actions/org.voidtweaktool.pkexec.policy" \
           "$PREFIX/share/icons/hicolor/scalable/apps/void-tweak-tool.svg"
     command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -t "$PREFIX/share/icons/hicolor" || true
-    success "removed (backups *.vtt-*.bak and /var/log/void-tweak-tool were left alone)"
+    success "removed (backups *.vtt-*.bak, downloaded wallpaper packs in /usr/share/backgrounds and"
+    info "/var/log/void-tweak-tool were left alone)"
     exit 0
 fi
 

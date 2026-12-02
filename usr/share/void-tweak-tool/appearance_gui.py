@@ -8,8 +8,10 @@ import os
 from gi.repository import Gtk
 
 import functions as fn
+import grub_themes
 import runner
 import ui
+from dotfiles_data import GRUB_THEMES
 
 FONTCONF_AVAIL = "/usr/share/fontconfig/conf.avail"
 FONTCONF_D = "/etc/fonts/conf.d"
@@ -179,6 +181,34 @@ def build(win):
                                                 ("Reconfigure fontconfig", ["xbps-reconfigure -f fontconfig"])],
                         on_done=lambda ok: refresh())
 
+    gsec = ui.section(box, "Boot menu theme (GRUB)",
+                      "Downloads the theme from its repository into /boot/grub/themes, sets GRUB_THEME in "
+                      "/etc/default/grub and runs update-grub.")
+    grub_current = ui.label("", css="vtt-mono vtt-dim", wrap=True)
+    gsec.append(ui.row("Current theme", "", grub_current))
+    grub_combo = ui.dropdown([t[0] for t in GRUB_THEMES])
+    grub_license = ui.label("", css="vtt-dim", wrap=True)
+    gsec.append(ui.row("Theme", "", grub_combo))
+    gsec.append(grub_license)
+    gbuttons = ui.hbox(ui.button("Plain menu", lambda: runner.run_task(
+        win, "Plain GRUB menu", grub_themes.disable_steps(), on_done=lambda ok: refresh())),
+        ui.button("Install and use", lambda: install_grub(), css="suggested-action"))
+    gbuttons.set_halign(Gtk.Align.END)
+    gsec.append(gbuttons)
+
+    def show_grub_license(*_args):
+        entry = GRUB_THEMES[grub_combo.get_selected()]
+        grub_license.set_text(f"{entry[1]}  ·  License: {entry[4]}")
+    grub_combo.connect("notify::selected", show_grub_license)
+    show_grub_license()
+
+    def install_grub():
+        if not fn.is_installed("grub") and not fn.read_file(grub_themes.GRUB_DEFAULT):
+            ui.message(win, "GRUB not found", "This system does not seem to boot with GRUB.")
+            return
+        title = ui.dropdown_value(grub_combo)
+        runner.run_task(win, f"GRUB theme: {title}", grub_themes.install_steps(title), on_done=lambda ok: refresh())
+
     def read_current():
         values = {}
         path = gtk_settings_path("3")
@@ -197,6 +227,7 @@ def build(win):
         ui.dropdown_set_items(icon_combo, icons, current.get("gtk-icon-theme-name"))
         ui.dropdown_set_items(cursor_combo, cursors, current.get("gtk-cursor-theme-name"))
         dark.set_active((current.get("gtk-application-prefer-dark-theme") or "").lower() in ("true", "1"))
+        grub_current.set_text(grub_themes.current_theme() or "none (plain menu)")
         for conf, switch in switches.items():
             switch.set_active(os.path.lexists(fn.p(f"{FONTCONF_D}/{conf}")))
 

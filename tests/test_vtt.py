@@ -185,6 +185,103 @@ class Scripts(unittest.TestCase):
         shutil.rmtree(tmp)
 
 
+class Personalisation(unittest.TestCase):
+    """Wallpapers, dotfiles and GRUB themes (no network needed)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.home = tempfile.mkdtemp(prefix="vtt-home-")
+        cls._user_home = fn.user_home
+        fn.user_home = lambda _user=None: cls.home
+        fn.sudo_username = "root"
+
+    @classmethod
+    def tearDownClass(cls):
+        fn.user_home = cls._user_home
+        shutil.rmtree(cls.home, ignore_errors=True)
+
+    def test_catalogue_complete(self):
+        import dotfiles_data as data
+        for scheme, (_src, apps) in data.SCHEMES.items():
+            self.assertTrue(apps, scheme)
+            for app, urls in apps.items():
+                self.assertIn(app, data.APPS)
+                self.assertTrue(all(u.startswith("https://raw.githubusercontent.com/") for u in urls))
+        for rel in data.WALLPAPER_HOOKS:
+            self.assertTrue(any(rel == dest for _p, files in data.STARTERS.values() for _c, dest, _x in files), rel)
+
+    def test_alacritty_import(self):
+        import dotfiles as df
+        theme = "/h/.config/alacritty/themes/vtt-theme.toml"
+        self.assertEqual(df.alacritty_import("", theme), f'[general]\nimport = ["{theme}"]\n\n')
+        out = df.alacritty_import('[general]\nlive_config_reload = true\n', theme)
+        self.assertIn(f'[general]\nimport = ["{theme}"]', out)
+        out = df.alacritty_import('[general]\nimport = ["a.toml"]\n', theme)
+        self.assertIn(f'import = ["a.toml", "{theme}"]', out)
+        self.assertEqual(df.alacritty_import(out, theme), out)
+
+    def test_foot_filter(self):
+        import dotfiles as df
+        text = "[main]\nfont=x\n[colors-dark]\nbackground=000000\n[cursor]\ncolor=1 2\n[csd]\nsize=0\n"
+        out = df.foot_colors_only(text)
+        self.assertNotIn("font=x", out)
+        self.assertNotIn("[csd]", out)
+        self.assertIn("background=000000", out)
+        self.assertIn("[cursor]", out)
+
+    def test_ensure_line(self):
+        import dotfiles as df
+        path = os.path.join(self.home, ".config/btop/btop.conf")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write('color_theme = "Default"\nupdate_ms = 2000\n')
+        df.ensure_line(path, 'color_theme = "vtt"', pattern=r"^\s*color_theme\s*=")
+        text = open(path, encoding="utf-8").read()
+        self.assertEqual(text.count("color_theme"), 1)
+        self.assertIn("update_ms = 2000", text)
+        self.assertFalse(df.ensure_line(path, 'color_theme = "vtt"', pattern=r"^\s*color_theme\s*="))
+
+    def test_starter_copy_with_hook(self):
+        import dotfiles as df
+        write("/etc/i3/config", "# i3 config\nbindsym $mod+Return exec i3-sensible-terminal\n")
+        written = df.copy_starter("i3", wallpaper_hook=True)
+        self.assertEqual(written, [os.path.join(self.home, ".config/i3/config")])
+        text = open(written[0], encoding="utf-8").read()
+        self.assertIn("feh --no-fehbg --bg-fill ~/.local/share/void-tweak-tool/wallpaper", text)
+        df.copy_starter("i3", wallpaper_hook=True)  # second copy: backup made, hook not doubled
+        self.assertEqual(open(written[0], encoding="utf-8").read().count("feh --no-fehbg"), 1)
+        self.assertTrue(df.list_user_backups())
+
+    def test_wallpaper_collections_and_link(self):
+        import wallpapers as wp
+        found = wp.collections()
+        self.assertIn("Void Linux Tweak Tool: vtt-originals", found)
+        self.assertGreaterEqual(len(found["Void Linux Tweak Tool: vtt-originals"]), 11)
+        every = [x for images in found.values() for x in images]
+        self.assertEqual(len(every), len({os.path.realpath(x) for x in every}))
+        image = found["Void Linux Tweak Tool: vtt-originals"][0]
+        link = wp.update_link(image)
+        self.assertEqual(os.readlink(link), image)
+        for method, _title in wp.METHODS[1:]:
+            cmd, _detach, _pkg = wp.method_command(method, image)
+            self.assertTrue(cmd)
+
+    def test_pack_and_grub_scripts(self):
+        import grub_themes
+        import wallpapers as wp
+        from dotfiles_data import GRUB_THEMES
+        for pack in wp.DOWNLOAD_PACKS:
+            steps = wp.pack_steps(pack[0], "2560x1440")
+            self.assertTrue(bash_ok(steps))
+            self.assertNotIn("{res}", runner.build_script(steps))
+        rose = [p for p in wp.DOWNLOAD_PACKS if p[0] == "rose-pine"][0]
+        self.assertFalse(any(x in " ".join(rose[3]) for x in ("anime", "manga", "minecraft")))
+        for title, *_rest in GRUB_THEMES:
+            self.assertTrue(bash_ok(grub_themes.install_steps(title)))
+        self.assertTrue(bash_ok(grub_themes.disable_steps()))
+        self.assertTrue(bash_ok(wp.login_background_steps("/usr/share/x y/a.png")))
+
+
 if __name__ == "__main__":
     try:
         unittest.main(verbosity=2)

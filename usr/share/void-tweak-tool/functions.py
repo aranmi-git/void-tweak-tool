@@ -14,7 +14,7 @@ import shutil
 import subprocess
 import sys
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 APP_NAME = "Void Linux Tweak Tool"
 APP_ID = "org.voidtweaktool.VoidTweakTool"
 
@@ -754,3 +754,88 @@ def sys_glob(pattern):
     if ROOT in ("", "/"):
         return found
     return ["/" + os.path.relpath(x, ROOT) for x in found]
+
+
+# ── Running things as the real user (wallpapers, presets, user config) ──
+
+def user_session_env(user=None):
+    """Environment for a command that runs inside the user's graphical session."""
+    user = user or sudo_username
+    try:
+        uid = pwd.getpwnam(user).pw_uid
+    except KeyError:
+        uid = os.getuid()
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{uid}"
+    env = {
+        "HOME": user_home(user),
+        "USER": user,
+        "LOGNAME": user,
+        "PATH": "/usr/local/bin:/usr/bin:/bin",
+        "XDG_RUNTIME_DIR": runtime,
+        "LANG": os.environ.get("LANG", "C.UTF-8"),
+    }
+    for key in ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "SWAYSOCK"):
+        if os.environ.get(key):
+            env[key] = os.environ[key]
+    bus = os.environ.get("VTT_USER_DBUS")
+    if not bus and not is_root():
+        bus = os.environ.get("DBUS_SESSION_BUS_ADDRESS")
+    if not bus and os.path.exists(f"{runtime}/bus"):
+        bus = f"unix:path={runtime}/bus"
+    if bus:
+        env["DBUS_SESSION_BUS_ADDRESS"] = bus
+    if "SWAYSOCK" not in env:
+        socks = glob.glob(f"{runtime}/sway-ipc.{uid}.*.sock")
+        if socks:
+            env["SWAYSOCK"] = socks[0]
+    return env
+
+
+def as_user_cmd(cmd, user=None):
+    """Prefix a command list so it runs as the real user when we are root."""
+    user = user or sudo_username
+    if is_root() and user != "root":
+        return ["runuser", "-u", user, "--", *cmd]
+    return list(cmd)
+
+
+def run_as_user(cmd, user=None, timeout=60, detach=False):
+    """Run cmd as the real user in their session. Returns (returncode, output)."""
+    full = as_user_cmd(cmd, user)
+    env = user_session_env(user)
+    log_info("as user: " + " ".join(cmd))
+    try:
+        if detach:
+            subprocess.Popen(full, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             stdin=subprocess.DEVNULL, start_new_session=True)
+            return 0, ""
+        res = subprocess.run(full, env=env, capture_output=True, text=True, timeout=timeout)
+        return res.returncode, (res.stdout + res.stderr).strip()
+    except (OSError, subprocess.SubprocessError) as err:
+        return 127, str(err)
+
+
+def write_user_file(path, content, user=None, backup=True, mode=None):
+    """Write a file in the user's home (creating parents), back it up first, and chown it all."""
+    user = user or sudo_username
+    home_dir = user_home(user)
+    if backup and os.path.isfile(path):
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        shutil.copy2(path, f"{path}.vtt-{stamp}.bak")
+        chown_to_user(f"{path}.vtt-{stamp}.bak", user)
+        log_info(f"backup: {path}.vtt-{stamp}.bak")
+    parent = os.path.dirname(path)
+    missing = []
+    probe = parent
+    while probe.startswith(home_dir) and probe != home_dir and not os.path.isdir(probe):
+        missing.append(probe)
+        probe = os.path.dirname(probe)
+    os.makedirs(parent, exist_ok=True)
+    for directory in missing:
+        chown_to_user(directory, user)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(content)
+    if mode is not None:
+        os.chmod(path, mode)
+    chown_to_user(path, user)
+    log_success(f"wrote {path}")

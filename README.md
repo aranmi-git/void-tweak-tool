@@ -106,13 +106,15 @@ Useful options: `void-tweak-tool --page services` opens one page directly, and `
 | ![Status](docs/screenshots/status.png) | ![Services](docs/screenshots/services.png) |
 | ![Repositories](docs/screenshots/repos.png) | ![Kernels](docs/screenshots/kernels.png) |
 | ![Display manager](docs/screenshots/dm.png) | ![Task window](docs/screenshots/task-window.png) |
+| ![Wallpapers](docs/screenshots/wallpapers.png) | ![Dotfiles](docs/screenshots/dotfiles.png) |
 
 ## Pages
 
 | Page | What it does on Void |
 |---|---|
 | **Status** | Release, libc (glibc/musl), arch, kernel, mirror, repos, package and service counts. Health checks (half-installed packages, polkitd/dbus off, queued boot changes). Update / check updates (`xbps-install -Mnu`, needs no root) / `xcheckrestart`. |
-| **Appearance** | GTK themes, icons, cursors, fonts and theme tools from the repos. Writes `gtk-3.0`/`gtk-4.0` `settings.ini` for your user. Turns fontconfig presets on or off (no-bitmaps, sub-pixel, LCD filter, hinting), then runs `xbps-reconfigure -f fontconfig`. |
+| **Appearance** | GTK themes, icons, cursors, fonts and theme tools from the repos. Writes `gtk-3.0`/`gtk-4.0` `settings.ini` for your user. Turns fontconfig presets on or off (no-bitmaps, sub-pixel, LCD filter, hinting), then runs `xbps-reconfigure -f fontconfig`. **GRUB boot themes:** Catppuccin ×4, Dracula, Rosé Pine and 7 Void themes. Each is installed to `/boot/grub/themes`, then `GRUB_THEME` is set and `update-grub` runs. |
+| **Dotfiles** | **Starter configs:** copies the default config Void's packages ship (i3, Sway, bspwm+sxhkd, river, niri, awesome, Openbox, labwc, herbstluftwm, Qtile, Waybar, polybar, dunst, picom, foot, kitty) into `~/.config`, optionally adding a line that loads your wallpaper. **Colour themes:** Catppuccin (4 flavours), Dracula, Rosé Pine (3), Tokyo Night (4), Nord, Gruvbox, Gruvbox Material and Everforest for Alacritty, kitty, foot, btop, rofi, dunst, zathura and Xfce Terminal. Files come from each scheme's official repo, and your config gets a single line that loads them. **Shell:** bash/fish extras with xbps and runit shortcuts, Starship presets, fastfetch presets with preview, kickstart.nvim or LazyVim, Oh my tmux!. |
 | **Desktop** | 20 desktops: Xfce, Plasma, GNOME, MATE, Cinnamon, LXQt, LXDE, Budgie, Enlightenment, i3, bspwm, Openbox, awesome, Qtile, herbstluftwm, Sway, niri, river, labwc, Wayfire. Session basics (dbus, elogind, polkit) are installed and enabled with each. |
 | **Display manager** | LightDM, SDDM, GDM, LXDM, greetd+tuigreet, emptty. Switching is runit-safe (see below). Autologin for SDDM, LightDM and GDM. |
 | **Drivers** | Detects GPUs from `/sys`. Intel / AMD / nouveau / NVIDIA (current, 470, 390), 32-bit Mesa/NVIDIA libraries, linux-firmware, Intel/AMD microcode (rebuilds the initramfs). Enables nonfree/multilib first when a package needs it. |
@@ -127,6 +129,7 @@ Useful options: `void-tweak-tool --page services` opens one page directly, and `
 | **Services** | Quick setups: session basics, PipeWire (exactly as the Void handbook describes), Bluetooth, CUPS, chrony, cronie, sshd, Avahi. Full `/etc/sv` list with enable switch and start/stop/restart. Asks before stopping critical services. |
 | **Shells** | Change login shell (`chsh`). Zsh with plugins, fish, bash-completion, starship. Optional starter `~/.zshrc` with xbps aliases. |
 | **Software** | Curated apps by category (browsers, office, media, graphics, dev incl. Docker and libvirt with their services and groups, system tools, gaming with Steam/Wine on multilib). Flatpak + Flathub. Restricted packages: sets up `~/void-packages` with `XBPS_ALLOW_RESTRICTED=yes` and builds and installs a package with xbps-src. |
+| **Wallpapers** | A browser with thumbnails covering the bundled wallpapers, downloaded packs, `/usr/share/backgrounds`, KDE wallpapers and `~/Pictures`. **Set wallpaper** works on Xfce, Plasma, GNOME/Budgie, Cinnamon, MATE, LXQt, LXDE, Sway, other Wayland compositors (swaybg) and X11 window managers (feh). LightDM login background. Packs to download from their own repos (Void community art, voidwall, Tokyo Night, Rosé Pine, Dracula). Void-packaged wallpapers and wallpaper tools. |
 | **Users & groups** | Group checkboxes (wheel, audio, video, input, network, bluetooth, libvirt, docker, socklog, _seatd, …). sudo for wheel (drop-in checked with `visudo -c`) or opendoas. Create a user (the password goes through stdin to `chpasswd`). |
 
 Every package name used was checked against `void-packages/srcpkgs`. The only exceptions are `*-32bit` names, which exist only in the multilib repository.
@@ -140,11 +143,25 @@ Every package name used was checked against `void-packages/srcpkgs`. The only ex
 - **Privileges.** `void-tweak-tool` runs as your user and calls `pkexec /usr/libexec/void-tweak-tool/vtt-pkexec`, which has its own polkit action. That helper restores the display and Wayland variables, then starts the app as root. Started without root, the app still opens, but changes are disabled.
 - Options: `--page services` opens a page directly, `--debug` prints every command.
 
+## Wallpapers and themes: what's bundled, what's downloaded
+
+The repository bundles only images we may redistribute. Everything else is downloaded on your machine, from its own repository, and the license is shown first. [CREDITS.md](CREDITS.md) lists every source.
+
+| | Source | License |
+|---|---|---|
+| Bundled | VTT originals (11, built with `tools/make-wallpapers.sh`) | CC0. The Void logo comes from `void-artwork`, which is public domain |
+| Bundled | [sheepla/wallpapers](https://github.com/sheepla/wallpapers) | CC0 |
+| Bundled | [t-sin/lisp-alien-wallpapers](https://github.com/t-sin/lisp-alien-wallpapers) (rendered images only) | CC0 |
+| Download | oSoWoSo/void-artwork, mngshm/voidwall, tokyo-night/wallpapers, rose-pine/wallpapers (minus anime/manga/Minecraft), dracula/wallpaper | See CREDITS.md |
+| Download | Colour themes from catppuccin, dracula, rose-pine, folke/tokyonight.nvim, alacritty/alacritty-theme, kovidgoyal/kitty-themes, nordtheme | MIT / Apache-2.0 / GPL-3.0 |
+| Download | GRUB themes from catppuccin, dracula, rose-pine, oSoWoSo | MIT / CC-BY-4.0 |
+| Download | kickstart.nvim, LazyVim starter, gpakosz/.tmux | MIT / Apache-2.0 / MIT |
+
 ## What changed from ATT
 
 Replaced: pacman → xbps, systemd → runit, mkinitcpio → dracut via `xbps-reconfigure`, `/etc/pacman.conf` repos → `void-repo-*` packages plus `/etc/xbps.d`, reflector → xmirror's mirror list, journal → socklog, AUR → xbps-src restricted builds, `localectl`/`timedatectl`/`hostnamectl` → `rc.conf`, `locale.conf`, `/etc/localtime`, `/etc/hostname`.
 
-Left out, because they are Arch- or Kiro-specific or lean on pages ATT ships its own data for: AUR helpers, Chaotic-AUR / nemesis repos, the Kiro themer and Celestial/Arc theme packs, ISO builder, Plymouth, SDDM theming, wallpaper packs, fastfetch presets, AI tools page, btrfs snapshot page, hybrid graphics. They can be added back as Void pages later.
+Left out, because they are Arch- or Kiro-specific: AUR helpers, Chaotic-AUR / nemesis repos, the Kiro themer and Celestial/Arc theme packs, ISO builder, Plymouth, SDDM theming, AI tools page, btrfs snapshot page, hybrid graphics. Wallpapers, dotfiles, fastfetch presets and GRUB themes came back in 1.1.0 as Void pages. They can be added back as Void pages later.
 
 ## Development
 
