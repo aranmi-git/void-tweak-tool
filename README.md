@@ -6,20 +6,99 @@ It is a Void Linux remake of [ArchLinux Tweak Tool](https://github.com/kirodubes
 
 ## Install
 
-From source, on Void:
+Requires Void Linux (glibc or musl) and a graphical session. Each method below installs the dependencies (`python3 python3-gobject gtk4 polkit pciutils make`), copies the tool to `/usr`, and enables `dbus` and `polkitd` if they are off.
+
+### One line with curl
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/aranmi-git/void-tweak-tool/main/install.sh | sudo sh
+```
+
+Using doas instead of sudo:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/aranmi-git/void-tweak-tool/main/install.sh | doas sh
+```
+
+Want to read the script first? Download it, look, then run it:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/aranmi-git/void-tweak-tool/main/install.sh
+less install.sh
+sudo sh install.sh
+```
+
+No curl yet? `sudo xbps-install -S curl`, or use wget:
+
+```sh
+wget -qO- https://raw.githubusercontent.com/aranmi-git/void-tweak-tool/main/install.sh | sudo sh
+```
+
+### With git
+
+```sh
+sudo xbps-install -S git
+git clone https://github.com/aranmi-git/void-tweak-tool.git
+cd void-tweak-tool
+sudo ./install.sh
+```
+
+To update later:
+
+```sh
+cd void-tweak-tool && git pull && sudo ./install.sh
+```
+
+### Manual (make)
 
 ```sh
 sudo xbps-install -S python3 python3-gobject gtk4 polkit pciutils make
-sudo ln -s /etc/sv/polkitd /var/service/      # if polkitd is not enabled yet
+git clone https://github.com/aranmi-git/void-tweak-tool.git && cd void-tweak-tool
 sudo make install
-void-tweak-tool                               # or: vtt
+sudo ln -s /etc/sv/polkitd /var/service/    # if polkitd is not enabled yet
 ```
 
-You need a polkit agent in your session for the password prompt. Full desktops start one themselves. On a window manager, install `polkit-gnome` or `lxqt-policykit` and autostart it.
+### As a Void package (xbps-src)
 
-As a Void package: `srcpkgs/void-tweak-tool/template` is an xbps-src template. Before you build it, put your repository URL in `homepage`/`distfiles` and fill in the checksum (`xgensum -i void-tweak-tool`).
+```sh
+git clone --depth 1 https://github.com/void-linux/void-packages.git && cd void-packages
+./xbps-src binary-bootstrap
+mkdir -p srcpkgs/void-tweak-tool
+curl -fsSL https://raw.githubusercontent.com/aranmi-git/void-tweak-tool/main/srcpkgs/void-tweak-tool/template \
+     -o srcpkgs/void-tweak-tool/template
+xgensum -i void-tweak-tool          # from xtools: fills in the checksum
+./xbps-src pkg void-tweak-tool
+sudo xbps-install --repository=hostdir/binpkgs void-tweak-tool
+```
 
-Removal: `sudo make uninstall`.
+The template builds the tagged release `v1.0.0`.
+
+### Installer options
+
+```sh
+sudo ./install.sh --branch v1.0.0   # a specific tag or branch
+sudo ./install.sh --no-deps         # skip installing dependencies
+sudo ./install.sh --no-services     # don't enable dbus / polkitd
+sudo ./install.sh --uninstall       # remove it again
+```
+
+Uninstall without a clone:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/aranmi-git/void-tweak-tool/main/install.sh | sudo sh -s -- --uninstall
+```
+
+### Start it
+
+Open **Void Linux Tweak Tool** from the menu, or run `void-tweak-tool` (short form: `vtt`). Polkit asks for your password.
+
+Your session needs a polkit agent. Full desktops (Xfce, Plasma, GNOME, MATE…) start one themselves. On a window manager or Wayland compositor, install one and autostart it:
+
+```sh
+sudo xbps-install -S polkit-gnome   # then autostart /usr/libexec/polkit-gnome-authentication-agent-1
+```
+
+Useful options: `void-tweak-tool --page services` opens one page directly, and `--debug` prints every command.
 
 ## Screenshots
 

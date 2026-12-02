@@ -7,9 +7,9 @@ depends="python3 python3-gobject gtk4 polkit xbps pciutils"
 short_desc="Graphical tool to configure and maintain Void Linux"
 maintainer="Your Name <you@example.org>"
 license="GPL-3.0-or-later"
-homepage="https://github.com/YOUR-USER/void-tweak-tool"
-distfiles="https://github.com/YOUR-USER/void-tweak-tool/archive/refs/tags/v${version}.tar.gz"
-checksum=0000000000000000000000000000000000000000000000000000000000000000
+homepage="https://github.com/aranmi-git/void-tweak-tool"
+distfiles="https://github.com/aranmi-git/void-tweak-tool/archive/refs/tags/v${version}.tar.gz"
+checksum=@CHECKSUM@  # run: xgensum -i void-tweak-tool
 python_version=3
 
 do_build() {

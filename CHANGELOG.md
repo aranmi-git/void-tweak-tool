@@ -2,6 +2,10 @@
 
 ## 2026.12.02 — 1.0.0
 
+### Installation
+- `install.sh`: one-line install with curl or wget, or from a git clone; `--uninstall`, `--branch`, `--no-deps`, `--no-services`.
+- README install section covers curl, wget, git, make and xbps-src.
+
 ### What Changed
 - First release: ArchLinux Tweak Tool remade for Void Linux as a new GTK4/Python code base.
 - 17 pages: Status, Appearance, Desktop, Display manager, Drivers, Kernels, Locale & time, Logging,
