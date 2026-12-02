@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Void Linux Tweak Tool
+GenericName=System Configuration Tool
+Comment=Configure and maintain Void Linux: xbps, runit services, kernels, desktops and more
+Exec=void-tweak-tool
+Icon=void-tweak-tool
+Terminal=false
+Categories=GTK;System;Settings;
+Keywords=void;xbps;runit;services;kernel;mirror;tweak;settings;
+StartupNotify=true

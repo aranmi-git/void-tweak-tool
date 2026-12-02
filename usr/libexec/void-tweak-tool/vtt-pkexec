@@ -1,0 +1,23 @@
+#!/bin/sh
+# Started by pkexec from /usr/bin/void-tweak-tool. pkexec wipes the environment, so the
+# launcher passes the session values as arguments ("-" means empty).
+if [ -z "$PKEXEC_UID" ] || [ $# -lt 7 ]; then
+    echo "Start Void Linux Tweak Tool with: void-tweak-tool" >&2
+    exit 1
+fi
+set_var() { [ "$2" = "-" ] || export "$1=$2"; }
+set_var DISPLAY "$1"
+set_var XAUTHORITY "$2"
+set_var WAYLAND_DISPLAY "$3"
+set_var XDG_RUNTIME_DIR "$4"
+set_var XDG_SESSION_TYPE "$5"
+set_var XDG_CURRENT_DESKTOP "$6"
+set_var LANG "$7"
+shift 7
+if [ -n "$WAYLAND_DISPLAY" ]; then
+    export GDK_BACKEND=wayland
+    # the GL renderers can fail for root on another user's Wayland socket; cairo always works
+    export GSK_RENDERER=cairo
+fi
+export NO_AT_BRIDGE=1
+exec /usr/bin/python3 /usr/share/void-tweak-tool/void-tweak-tool.py "$@"

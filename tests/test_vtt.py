@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Unit tests for the logic modules. Run: python3 tests/test_vtt.py
+
+They use VTT_ROOT=tests/fakeroot style trees built on the fly, never the real system.
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = tempfile.mkdtemp(prefix="vtt-root-")
+os.environ["VTT_ROOT"] = ROOT
+os.environ["VTT_LIBC"] = "glibc"
+sys.path.insert(0, os.path.join(HERE, "..", "usr", "share", "void-tweak-tool"))
+
+import functions as fn  # noqa: E402
+import locale_settings as ls  # noqa: E402
+import performance as perf  # noqa: E402
+import repos  # noqa: E402
+import runner  # noqa: E402
+import services  # noqa: E402
+
+
+def write(path, text):
+    full = os.path.join(ROOT, path.lstrip("/"))
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
+def bash_ok(steps):
+    """True when the generated task script parses with bash -n."""
+    script = runner.build_script(steps)
+    res = subprocess.run(["bash", "-n"], input=script, text=True, capture_output=True)
+    if res.returncode != 0:
+        print(script)
+        print(res.stderr)
+    return res.returncode == 0
+
+
+class Parsers(unittest.TestCase):
+    def test_split_pkgver(self):
+        self.assertEqual(fn.split_pkgver("linux6.12-6.12.10_1"), ("linux6.12", "6.12.10_1"))
+        self.assertEqual(fn.split_pkgver("xorg-minimal-1.0_4"), ("xorg-minimal", "1.0_4"))
+        self.assertEqual(fn.split_pkgver("void-repo-nonfree-9_6"), ("void-repo-nonfree", "9_6"))
+
+    def test_sv_status(self):
+        self.assertEqual(services.parse_sv_status("run: sshd: (pid 123) 456s; run: log: (pid 1) 4s"),
+                         ("run", "123", 456))
+        self.assertEqual(services.parse_sv_status("down: tlp: 12s, normally up")[0], "down")
+        self.assertEqual(services.parse_sv_status("")[0], "off")
+
+    def test_kv(self):
+        write("/etc/rc.conf", "# comment\n#KEYMAP=\"es\"\n#HARDWARECLOCK=\"UTC\"\n")
+        fn.set_kv("/etc/rc.conf", "KEYMAP", "be-latin1")
+        self.assertEqual(fn.get_kv("/etc/rc.conf", "KEYMAP"), "be-latin1")
+        text = fn.read_file("/etc/rc.conf")
+        self.assertLess(text.index('#KEYMAP="es"'), text.index('KEYMAP="be-latin1"'))
+        fn.set_kv("/etc/rc.conf", "KEYMAP", "us")
+        self.assertEqual(fn.read_file("/etc/rc.conf").count("\nKEYMAP="), 1)
+
+    def test_ini(self):
+        text = "[Seat:*]\n#autologin-user=\n#autologin-session=\n[XDMCPServer]\nenabled=false\n"
+        out = fn.ini_set_text(text, "Seat:*", "autologin-user", "void")
+        self.assertIn("#autologin-user=\nautologin-user=void\n", out)
+        self.assertLess(out.index("autologin-user=void"), out.index("[XDMCPServer]"))
+        off = fn.ini_set_text(out, "Seat:*", "autologin-user", None)
+        self.assertNotIn("\nautologin-user=void", off)
+        new = fn.ini_set_text("", "Settings", "gtk-theme-name", "Arc")
+        self.assertEqual(new, "[Settings]\ngtk-theme-name=Arc\n")
+
+    def test_locales(self):
+        write("/etc/default/libc-locales", "# header\n#en_US.UTF-8 UTF-8\n#nl_BE.UTF-8 UTF-8\nde_DE.UTF-8 UTF-8\n")
+        self.assertEqual(ls.enabled_locales(), ["de_DE.UTF-8"])
+        out = ls.set_libc_locales_text(fn.read_file("/etc/default/libc-locales"), {"en_US.UTF-8", "nl_BE.UTF-8"})
+        self.assertIn("\nen_US.UTF-8 UTF-8\n", out)
+        self.assertIn("\n#de_DE.UTF-8 UTF-8", out)
+        self.assertTrue(out.startswith("# header"))
+
+    def test_mirrors(self):
+        text = "EU\thttps://repo-fi.voidlinux.org/\tHelsinki, Finland\t1\n#c\nbad\tftp://x y\n"
+        mirrors = repos.parse_mirror_list(text)
+        self.assertEqual(mirrors[0]["url"], "https://repo-fi.voidlinux.org")
+        self.assertEqual(mirrors[0]["location"], "Helsinki, Finland")
+        self.assertEqual(len(mirrors), 1)
+        bundled = repos.load_mirrors()
+        self.assertGreater(len(bundled), 10)
+        self.assertTrue(all(repos.valid_mirror(m["url"]) for m in bundled))
+
+    def test_mirror_sed(self):
+        steps = repos.set_mirror_steps("https://repo-de.voidlinux.org/")
+        self.assertTrue(bash_ok(steps))
+        sed_line = [line for line in steps[0][1] if "sed -E" in line][0]
+        expr = sed_line.split("sed -E ", 1)[1].split(" \"$f\"")[0]
+        res = subprocess.run(f"echo repository=https://repo-default.voidlinux.org/current/musl | sed -E {expr}",
+                             shell=True, text=True, capture_output=True)
+        self.assertEqual(res.stdout.strip(), "repository=https://repo-de.voidlinux.org/current/musl")
+        with self.assertRaises(ValueError):
+            repos.set_mirror_steps("https://evil|x")
+
+    def test_configured_repositories_override(self):
+        write("/usr/share/xbps.d/00-repository-main.conf", "repository=https://repo-default.voidlinux.org/current\n")
+        write("/etc/xbps.d/00-repository-main.conf", "repository=https://repo-fi.voidlinux.org/current\n")
+        self.assertEqual(fn.configured_repositories(), ["https://repo-fi.voidlinux.org/current"])
+        self.assertEqual(repos.current_mirror(), "https://repo-fi.voidlinux.org")
+
+    def test_zramen_conf(self):
+        text = "#export ZRAM_COMP_ALGORITHM=lz4\n#export ZRAM_SIZE=25\n"
+        out = perf.set_export_text(text, "ZRAM_SIZE", "50")
+        self.assertIn("export ZRAM_SIZE=50", out)
+        self.assertEqual(out.count("ZRAM_SIZE"), 1)
+
+    def test_runit_paths(self):
+        os.makedirs(os.path.join(ROOT, "etc/sv/sshd"), exist_ok=True)
+        os.makedirs(os.path.join(ROOT, "var/service"), exist_ok=True)
+        self.assertFalse(fn.service_enabled("sshd"))
+        ok, _msg = fn.enable_service_now("sshd")
+        self.assertTrue(ok)
+        self.assertTrue(fn.service_enabled("sshd"))
+        self.assertEqual(os.readlink(os.path.join(ROOT, "var/service/sshd")), "/etc/sv/sshd")
+        fn.disable_service_now("sshd")
+        self.assertFalse(fn.service_enabled("sshd"))
+        self.assertFalse(fn.enable_service_now("nope")[0])
+
+
+class Scripts(unittest.TestCase):
+    """Every generated task script must at least be valid bash."""
+
+    def test_all_builders(self):
+        import display_manager as dm
+        import kernel
+        import network_gui
+        import software_gui
+        builders = [
+            fn.sv_enable_cmd("sddm", start=False),
+            fn.boot_action_shell("display-manager", ["rm -f /etc/runit/runsvdir/default/sddm"]),
+            repos.reset_mirror_steps(),
+            repos.repo_toggle_steps("void-repo-multilib", True),
+            repos.repo_toggle_steps("void-repo-multilib", False),
+            kernel.grub_cmdline_steps('quiet splash "x" | & mitigations=off'),
+            kernel.install_steps("linux6.13"),
+            kernel.remove_steps("linux6.6"),
+            perf.zram_steps("50", "zstd"),
+            perf.sysctl_steps({"vm.swappiness": "100"}),
+            perf.fstrim_steps(True),
+            perf.power_steps("tlp"),
+            dm.set_default_steps("greetd"),
+            dm.set_default_steps("lightdm"),
+            network_gui.switch_steps("iwd"),
+            network_gui.switch_steps("NetworkManager"),
+            software_gui.xbps_src_setup_steps(),
+            software_gui.xbps_src_build_steps("spotify"),
+        ]
+        for setup in services.quick_setups():
+            builders.append(services.setup_steps(setup))
+        for steps in builders:
+            if steps and isinstance(steps[0], str):
+                steps = [("step", steps)]
+            self.assertTrue(bash_ok(steps), steps)
+
+    def test_grub_cmdline_sanitised(self):
+        import kernel
+        steps = kernel.grub_cmdline_steps('quiet "evil" | rm -rf & x')
+        text = " ".join(" ".join(lines) for _l, lines in steps)
+        self.assertIn('GRUB_CMDLINE_LINUX_DEFAULT="quiet evil  rm -rf  x"', text)
+
+    def test_boot_action_runs(self):
+        """Run the generated boot-action shell against a temp dir and execute the rc.local block."""
+        tmp = tempfile.mkdtemp()
+        lines = fn.boot_action_shell("t1", [f"touch {tmp}/ran"])
+        script = "\n".join(lines).replace("/etc/void-tweak-tool/boot.d", f"{tmp}/boot.d") \
+                                 .replace("/etc/rc.local", f"{tmp}/rc.local")
+        subprocess.run(["bash", "-e", "-c", script], check=True, capture_output=True)
+        subprocess.run(["sh", f"{tmp}/rc.local"], check=True)
+        self.assertTrue(os.path.exists(f"{tmp}/ran"))
+        self.assertFalse(os.path.exists(f"{tmp}/boot.d/t1.sh"))
+        # a second queue must not add a second rc.local block
+        subprocess.run(["bash", "-e", "-c", script], check=True, capture_output=True)
+        with open(f"{tmp}/rc.local", encoding="utf-8") as handle:
+            self.assertEqual(handle.read().count("void-tweak-tool boot actions >>>"), 1)
+        shutil.rmtree(tmp)
+
+
+if __name__ == "__main__":
+    try:
+        unittest.main(verbosity=2)
+    finally:
+        shutil.rmtree(ROOT, ignore_errors=True)

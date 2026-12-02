@@ -1,0 +1,81 @@
+# Void Linux Tweak Tool (VTT)
+
+A graphical tool to configure and maintain **Void Linux**: xbps, repositories and mirrors, runit services, kernels, drivers, desktops, display managers, locale, network, performance, logging, shells, software, appearance and users.
+
+It is a Void Linux remake of [ArchLinux Tweak Tool](https://github.com/kirodubes/archlinux-tweak-tool) by Erik Dubois, Brad Heffernan and Cameron Percival. It keeps ATT's ideas: GTK4 + Python, a sidebar of pages, a `feature.py` + `feature_gui.py` split, and the rule that the tool never works as a black box. Every command was rewritten for Void. **This is not an official Void Linux project.**
+
+## Install
+
+From source, on Void:
+
+```sh
+sudo xbps-install -S python3 python3-gobject gtk4 polkit pciutils make
+sudo ln -s /etc/sv/polkitd /var/service/      # if polkitd is not enabled yet
+sudo make install
+void-tweak-tool                               # or: vtt
+```
+
+You need a polkit agent in your session for the password prompt. Full desktops start one themselves. On a window manager, install `polkit-gnome` or `lxqt-policykit` and autostart it.
+
+As a Void package: `srcpkgs/void-tweak-tool/template` is an xbps-src template. Before you build it, put your repository URL in `homepage`/`distfiles` and fill in the checksum (`xgensum -i void-tweak-tool`).
+
+Removal: `sudo make uninstall`.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Status](docs/screenshots/status.png) | ![Services](docs/screenshots/services.png) |
+| ![Repositories](docs/screenshots/repos.png) | ![Kernels](docs/screenshots/kernels.png) |
+| ![Display manager](docs/screenshots/dm.png) | ![Task window](docs/screenshots/task-window.png) |
+
+## Pages
+
+| Page | What it does on Void |
+|---|---|
+| **Status** | Release, libc (glibc/musl), arch, kernel, mirror, repos, package and service counts. Health checks (half-installed packages, polkitd/dbus off, queued boot changes). Update / check updates (`xbps-install -Mnu`, needs no root) / `xcheckrestart`. |
+| **Appearance** | GTK themes, icons, cursors, fonts and theme tools from the repos. Writes `gtk-3.0`/`gtk-4.0` `settings.ini` for your user. Turns fontconfig presets on or off (no-bitmaps, sub-pixel, LCD filter, hinting), then runs `xbps-reconfigure -f fontconfig`. |
+| **Desktop** | 20 desktops: Xfce, Plasma, GNOME, MATE, Cinnamon, LXQt, LXDE, Budgie, Enlightenment, i3, bspwm, Openbox, awesome, Qtile, herbstluftwm, Sway, niri, river, labwc, Wayfire. Session basics (dbus, elogind, polkit) are installed and enabled with each. |
+| **Display manager** | LightDM, SDDM, GDM, LXDM, greetd+tuigreet, emptty. Switching is runit-safe (see below). Autologin for SDDM, LightDM and GDM. |
+| **Drivers** | Detects GPUs from `/sys`. Intel / AMD / nouveau / NVIDIA (current, 470, 390), 32-bit Mesa/NVIDIA libraries, linux-firmware, Intel/AMD microcode (rebuilds the initramfs). Enables nonfree/multilib first when a package needs it. |
+| **Kernels** | Installed `linuxX.Y` series and which one the meta package tracks. Install or remove a series (headers too when DKMS is used). Switch between `linux` / `linux-lts` / `linux-mainline` (handles `ignorepkg=linux`). `vkpurge`, initramfs rebuild, GRUB kernel command line. |
+| **Locale & time** | Generate glibc locales (`/etc/default/libc-locales` then `xbps-reconfigure -f glibc-locales`), LANG, console KEYMAP (`rc.conf`), X11 layout, timezone (`/etc/localtime`), HARDWARECLOCK, hostname. Aware of musl. |
+| **Logging** | Sets up socklog-void (`socklog-unix`, `nanoklogd`, socklog group). Viewer for socklog, dmesg and the VTT session log. `svlogtail` in a terminal. |
+| **Maintenance** | Update, sync, clean cache (`-O`), orphans (`-o`), vkpurge, `xbps-pkgdb -a`, `xbps-reconfigure -a`/`-fa`, force reinstall, reset repository keys, alternatives, VTT backup cleanup. |
+| **Network** | One manager at a time: NetworkManager, dhcpcd+wpa_supplicant, iwd (with built-in DHCP), ConnMan. The others are disabled. ufw firewall on/off. DNS and interfaces. |
+| **Packages** | Repo search with multi-select install/remove. Export and import your manually installed list (`xbps-query -m`). Hold/release (`xbps-pkgdb -m hold`). |
+| **Performance** | zram through zramen (size and algorithm in `/etc/sv/zramen/conf`), earlyoom, swappiness (`/etc/sysctl.d`), tlp *or* power-profiles-daemon, thermald, weekly fstrim through cronie. |
+| **Repositories** | Toggles for nonfree, multilib, multilib-nonfree and debug. Mirror picker from xmirror's list, with a speed test. Applied the documented way (copy to `/etc/xbps.d`, rewrite the URL, sync). ignorepkg editor. |
+| **Services** | Quick setups: session basics, PipeWire (exactly as the Void handbook describes), Bluetooth, CUPS, chrony, cronie, sshd, Avahi. Full `/etc/sv` list with enable switch and start/stop/restart. Asks before stopping critical services. |
+| **Shells** | Change login shell (`chsh`). Zsh with plugins, fish, bash-completion, starship. Optional starter `~/.zshrc` with xbps aliases. |
+| **Software** | Curated apps by category (browsers, office, media, graphics, dev incl. Docker and libvirt with their services and groups, system tools, gaming with Steam/Wine on multilib). Flatpak + Flathub. Restricted packages: sets up `~/void-packages` with `XBPS_ALLOW_RESTRICTED=yes` and builds and installs a package with xbps-src. |
+| **Users & groups** | Group checkboxes (wheel, audio, video, input, network, bluetooth, libvirt, docker, socklog, _seatd, …). sudo for wheel (drop-in checked with `visudo -c`) or opendoas. Create a user (the password goes through stdin to `chpasswd`). |
+
+Every package name used was checked against `void-packages/srcpkgs`. The only exceptions are `*-32bit` names, which exist only in the multilib repository.
+
+## How it works
+
+- **Confirm → watch → result.** Every change bigger than a toggle goes through `runner.run_task()`. A dialog lists the steps, with an expander showing the exact commands. Then a window streams the live output, and it ends with a success line or the step that failed. Scripts run with `set -eo pipefail`, so nothing runs after a failure. Installs use `xbps-install -y`, so no hidden terminal waits for input.
+- **runit-safe display manager switching.** Linking a service into `/var/service` starts it right away, and unlinking a running display manager kills your session. So the new display manager is linked with a temporary `down` file, and it stays down until the next boot. The running one is unlinked from `/etc/rc.local` at the next boot (stage 2 runs that file before `runsvdir`), through a one-shot script in `/etc/void-tweak-tool/boot.d/`.
+- **Backups.** Before VTT edits a config file, it saves a copy as `file.vtt-YYYYmmdd-HHMMSS.bak`. Maintenance lists these copies and can delete them.
+- **Logs.** Output goes to the console and to `/var/log/void-tweak-tool/session.log`. Run with `--debug` to see every command.
+- **Privileges.** `void-tweak-tool` runs as your user and calls `pkexec /usr/libexec/void-tweak-tool/vtt-pkexec`, which has its own polkit action. That helper restores the display and Wayland variables, then starts the app as root. Started without root, the app still opens, but changes are disabled.
+- Options: `--page services` opens a page directly, `--debug` prints every command.
+
+## What changed from ATT
+
+Replaced: pacman → xbps, systemd → runit, mkinitcpio → dracut via `xbps-reconfigure`, `/etc/pacman.conf` repos → `void-repo-*` packages plus `/etc/xbps.d`, reflector → xmirror's mirror list, journal → socklog, AUR → xbps-src restricted builds, `localectl`/`timedatectl`/`hostnamectl` → `rc.conf`, `locale.conf`, `/etc/localtime`, `/etc/hostname`.
+
+Left out, because they are Arch- or Kiro-specific or lean on pages ATT ships its own data for: AUR helpers, Chaotic-AUR / nemesis repos, the Kiro themer and Celestial/Arc theme packs, ISO builder, Plymouth, SDDM theming, wallpaper packs, fastfetch presets, AI tools page, btrfs snapshot page, hybrid graphics. They can be added back as Void pages later.
+
+## Development
+
+```sh
+make test     # unit tests: parsers, config editors, and bash -n on every generated script
+make lint     # ruff
+make run      # open without root to look around
+```
+
+Run the app against a fake file tree with `VTT_ROOT=/path/to/tree` (and `VTT_LIBC=musl` to see the musl paths).
+
+License: GPL-3.0-or-later, like ATT.

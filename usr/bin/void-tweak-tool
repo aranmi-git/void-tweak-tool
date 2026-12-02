@@ -1,0 +1,44 @@
+#!/bin/sh
+# Void Linux Tweak Tool launcher.
+# Runs as your user, asks polkit for the admin password, then starts the tool as root
+# with just enough of your session (display, Wayland socket, language) to draw its window.
+
+APP=/usr/share/void-tweak-tool/void-tweak-tool.py
+HELPER=/usr/libexec/void-tweak-tool/vtt-pkexec
+
+if [ "$(id -u)" = 0 ]; then
+    exec python3 "$APP" "$@"
+fi
+
+if [ -z "$DISPLAY" ] && [ -z "$WAYLAND_DISPLAY" ]; then
+    echo "void-tweak-tool: no graphical session found (DISPLAY and WAYLAND_DISPLAY are empty)." >&2
+    exit 1
+fi
+
+if pgrep -f "python3 $APP" >/dev/null 2>&1; then
+    command -v notify-send >/dev/null && notify-send -i void-tweak-tool "Void Linux Tweak Tool" "Already running."
+    echo "void-tweak-tool: already running." >&2
+    exit 0
+fi
+
+if ! command -v pkexec >/dev/null; then
+    echo "void-tweak-tool: pkexec not found. Install polkit and enable it:" >&2
+    echo "  sudo xbps-install -S polkit && sudo ln -s /etc/sv/polkitd /var/service/" >&2
+    exit 1
+fi
+
+# X11 needs the cookie; make sure a file exists so root can read it
+if [ -n "$DISPLAY" ] && [ -z "$XAUTHORITY" ] && [ -f "$HOME/.Xauthority" ]; then
+    XAUTHORITY="$HOME/.Xauthority"
+fi
+
+pkexec "$HELPER" "${DISPLAY:--}" "${XAUTHORITY:--}" "${WAYLAND_DISPLAY:--}" "${XDG_RUNTIME_DIR:--}" \
+    "${XDG_SESSION_TYPE:--}" "${XDG_CURRENT_DESKTOP:--}" "${LANG:--}" "$@"
+rc=$?
+# 126 = the user dismissed the password dialog; 127 = polkit could not authorise at all
+if [ $rc -eq 127 ]; then
+    echo "void-tweak-tool: polkit could not authorise. Is polkitd running, and is a polkit agent" >&2
+    echo "(e.g. polkit-gnome or lxqt-policykit) started in your session?" >&2
+    echo "  sudo ln -s /etc/sv/polkitd /var/service/" >&2
+fi
+exit $rc

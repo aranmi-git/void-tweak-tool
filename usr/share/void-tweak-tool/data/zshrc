@@ -1,0 +1,47 @@
+# ~/.zshrc — starter config from Void Linux Tweak Tool
+# Plugins come from the Void packages zsh-autosuggestions, zsh-syntax-highlighting and zsh-completions.
+
+HISTFILE=~/.zsh_history
+HISTSIZE=10000
+SAVEHIST=10000
+setopt hist_ignore_dups hist_ignore_space share_history autocd interactive_comments
+
+autoload -Uz compinit && compinit
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
+
+bindkey -e
+bindkey '^[[H' beginning-of-line
+bindkey '^[[F' end-of-line
+bindkey '^[[3~' delete-char
+bindkey '^[[1;5C' forward-word
+bindkey '^[[1;5D' backward-word
+
+alias ls='ls --color=auto'
+alias ll='ls -lh'
+alias la='ls -lAh'
+alias grep='grep --color=auto'
+# xbps shortcuts
+alias xi='sudo xbps-install -S'
+alias xu='sudo xbps-install -Su'
+alias xr='sudo xbps-remove -R'
+alias xs='xbps-query -Rs'
+alias xq='xbps-query'
+alias xo='sudo xbps-remove -o'
+alias xclean='sudo xbps-remove -O'
+
+if command -v starship >/dev/null; then
+    eval "$(starship init zsh)"
+else
+    autoload -Uz vcs_info
+    precmd() { vcs_info }
+    zstyle ':vcs_info:git:*' formats ' (%b)'
+    setopt prompt_subst
+    PROMPT='%F{green}%n@%m%f %F{blue}%~%f%F{yellow}${vcs_info_msg_0_}%f %# '
+fi
+
+for plugin in \
+    /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh \
+    /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
+    [ -r "$plugin" ] && source "$plugin"
+done
