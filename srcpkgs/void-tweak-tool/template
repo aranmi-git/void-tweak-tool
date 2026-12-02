@@ -2,15 +2,16 @@
 pkgname=void-tweak-tool
 version=1.0.0
 revision=1
+_commit=24d4cdc52263189d56f3c447e6c044761848dd34
 build_style=gnu-makefile
 depends="python3 python3-gobject gtk4 polkit xbps pciutils"
 short_desc="Graphical tool to configure and maintain Void Linux"
 maintainer="Your Name <you@example.org>"
 license="GPL-3.0-or-later"
 homepage="https://github.com/aranmi-git/void-tweak-tool"
-distfiles="https://github.com/aranmi-git/void-tweak-tool/archive/refs/tags/v${version}.tar.gz"
-checksum=@CHECKSUM@  # run: xgensum -i void-tweak-tool
-python_version=3
+distfiles="https://github.com/aranmi-git/void-tweak-tool/archive/${_commit}.tar.gz"
+wrksrc="void-tweak-tool-${_commit}"
+checksum=5c2e290d43b7c34280b413598db02774d92daa4bd00fd7d64124f7d0e704427e
 
 do_build() {
 	:

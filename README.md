@@ -66,17 +66,16 @@ git clone --depth 1 https://github.com/void-linux/void-packages.git && cd void-p
 mkdir -p srcpkgs/void-tweak-tool
 curl -fsSL https://raw.githubusercontent.com/aranmi-git/void-tweak-tool/main/srcpkgs/void-tweak-tool/template \
      -o srcpkgs/void-tweak-tool/template
-xgensum -i void-tweak-tool          # from xtools: fills in the checksum
 ./xbps-src pkg void-tweak-tool
 sudo xbps-install --repository=hostdir/binpkgs void-tweak-tool
 ```
 
-The template builds the tagged release `v1.0.0`.
+The template builds a pinned commit, and its checksum is already filled in.
 
 ### Installer options
 
 ```sh
-sudo ./install.sh --branch v1.0.0   # a specific tag or branch
+sudo ./install.sh --branch dev      # another branch (or a tag like v1.0.0)
 sudo ./install.sh --no-deps         # skip installing dependencies
 sudo ./install.sh --no-services     # don't enable dbus / polkitd
 sudo ./install.sh --uninstall       # remove it again
