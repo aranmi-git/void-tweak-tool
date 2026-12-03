@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.12.02 — 1.2.2
+
+### Fixed
+- **Links still did not open.** The tool runs as root and had to rebuild your session (D-Bus, Wayland, X authority)
+  to start a browser, so the request could be lost (typically Firefox on Wayland, or without a shared D-Bus).
+  The launcher now runs a small link opener *in your own session* before asking for your password. The tool hands it
+  web addresses through a private pipe (mode 600), and it opens them with xdg-open, `gio open` or your browser,
+  exactly as if you had clicked a link. Only http(s) addresses are accepted. Opener log: `~/.cache/void-tweak-tool/open.log`.
+- When the tool is started another way (sudo, a root shell), it still falls back to starting the browser itself, and
+  failures are now written to the session log with the browser's error message.
+
 ## 2026.12.02 — 1.2.1
 
 ### Fixed

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Started by pkexec from /usr/bin/void-tweak-tool. pkexec wipes the environment, so the
 # launcher passes the session values as arguments ("-" means empty).
-if [ -z "$PKEXEC_UID" ] || [ $# -lt 9 ]; then
+if [ -z "$PKEXEC_UID" ] || [ $# -lt 10 ]; then
     echo "Start Void Linux Tweak Tool with: void-tweak-tool" >&2
     exit 1
 fi
@@ -16,7 +16,9 @@ set_var LANG "$7"
 # the user's session bus: only used to run commands *as the user* (wallpaper, gsettings)
 set_var VTT_USER_DBUS "$8"
 set_var VTT_RENDERER "$9"
-shift 9
+# pipe to the link opener the launcher runs in your session (see /usr/bin/void-tweak-tool)
+set_var VTT_OPEN_FIFO "${10}"
+shift 10
 if [ -n "$WAYLAND_DISPLAY" ]; then
     export GDK_BACKEND=wayland
 fi

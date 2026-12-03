@@ -32,10 +32,51 @@ if [ -n "$DISPLAY" ] && [ -z "$XAUTHORITY" ] && [ -f "$HOME/.Xauthority" ]; then
     XAUTHORITY="$HOME/.Xauthority"
 fi
 
+# ── Link opener ─────────────────────────────────────────────
+# The tool runs as root, which cannot reliably start *your* browser (it would have to rebuild your
+# session: D-Bus, Wayland, X authority). So we keep a tiny opener running here, in your real session,
+# and the tool hands it web addresses through a private pipe (mode 600: only you and root can write).
+vtt_open() {
+    url=$1
+    for cmd in xdg-open "gio open" $BROWSER firefox librewolf chromium brave-browser brave vivaldi-stable \
+               google-chrome-stable qutebrowser falkon epiphany midori; do
+        # shellcheck disable=SC2086
+        set -- $cmd
+        command -v "$1" >/dev/null 2>&1 || continue
+        echo "$(date '+%H:%M:%S') $* $url"
+        "$@" "$url" && return 0
+    done
+    echo "$(date '+%H:%M:%S') nothing could open $url"
+    return 1
+}
+
+base="${XDG_RUNTIME_DIR:-/tmp}"
+open_log="${XDG_CACHE_HOME:-$HOME/.cache}/void-tweak-tool/open.log"
+mkdir -p "$(dirname "$open_log")" 2>/dev/null
+pipe_dir=$(mktemp -d "$base/void-tweak-tool.XXXXXX" 2>/dev/null) || pipe_dir=""
+opener=""
+OPEN_FIFO="-"
+if [ -n "$pipe_dir" ] && mkfifo -m 600 "$pipe_dir/open"; then
+    OPEN_FIFO="$pipe_dir/open"
+    (
+        trap 'exit 0' TERM INT
+        while [ -p "$OPEN_FIFO" ]; do
+            while IFS= read -r url; do
+                case "$url" in
+                    http://*|https://*) vtt_open "$url" >>"$open_log" 2>&1 & ;;
+                esac
+            done < "$OPEN_FIFO"
+        done
+    ) 2>/dev/null &
+    opener=$!
+fi
+
 pkexec "$HELPER" "${DISPLAY:--}" "${XAUTHORITY:--}" "${WAYLAND_DISPLAY:--}" "${XDG_RUNTIME_DIR:--}" \
     "${XDG_SESSION_TYPE:--}" "${XDG_CURRENT_DESKTOP:--}" "${LANG:--}" "${DBUS_SESSION_BUS_ADDRESS:--}" \
-    "${VTT_RENDERER:--}" "$@"
+    "${VTT_RENDERER:--}" "$OPEN_FIFO" "$@"
 rc=$?
+[ -n "$opener" ] && kill "$opener" 2>/dev/null
+[ -n "$pipe_dir" ] && rm -rf "$pipe_dir"
 # 126 = the user dismissed the password dialog; 127 = polkit could not authorise at all
 if [ $rc -eq 127 ]; then
     echo "void-tweak-tool: polkit could not authorise. Is polkitd running, and is a polkit agent" >&2

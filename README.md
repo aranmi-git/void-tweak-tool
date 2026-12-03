@@ -136,6 +136,14 @@ Useful options: `void-tweak-tool --page services` opens one page directly, and `
 
 Every package name used was checked against `void-packages/srcpkgs`. The only exceptions are `*-32bit` names, which exist only in the multilib repository.
 
+## Troubleshooting
+
+- **A link does not open.** Start the tool from your desktop with `void-tweak-tool` (not with sudo), so its
+  link opener runs in your session. Check `~/.cache/void-tweak-tool/open.log` to see which program was tried,
+  and install `xdg-utils` if it says nothing could open the link.
+- **The window stays blank.** Start it with `VTT_RENDERER=cairo void-tweak-tool`.
+- **Anything else.** Run `void-tweak-tool --debug` and look at `/var/log/void-tweak-tool/session.log`.
+
 ## How it works
 
 - **Confirm → watch → result.** Every change bigger than a toggle goes through `runner.run_task()`. A dialog lists the steps, with an expander showing the exact commands. Then a window streams the live output, and it ends with a success line or the step that failed. Scripts run with `set -eo pipefail`, so nothing runs after a failure. Installs use `xbps-install -y`, so no hidden terminal waits for input.

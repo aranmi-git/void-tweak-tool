@@ -351,6 +351,27 @@ class Rices(unittest.TestCase):
         self.assertTrue(bash_ok(rices.restore_steps("me/dots")))
 
 
+class Links(unittest.TestCase):
+    def test_session_opener_pipe(self):
+        import threading
+        folder = tempfile.mkdtemp()
+        fifo = os.path.join(folder, "open")
+        os.mkfifo(fifo, 0o600)
+        got = []
+        reader = threading.Thread(target=lambda: got.append(open(fifo, encoding="utf-8").readline().strip()))
+        reader.start()
+        os.environ["VTT_OPEN_FIFO"] = fifo
+        try:
+            self.assertEqual(fn.open_url("https://github.com/folke/dot"), (True, "session"))
+            reader.join(5)
+            self.assertEqual(got, ["https://github.com/folke/dot"])
+            self.assertFalse(fn.open_url("file:///etc/shadow")[0])
+            self.assertFalse(fn.open_url("https://x.org/a b")[0])
+        finally:
+            del os.environ["VTT_OPEN_FIFO"]
+            shutil.rmtree(folder)
+
+
 if __name__ == "__main__":
     try:
         unittest.main(verbosity=2)

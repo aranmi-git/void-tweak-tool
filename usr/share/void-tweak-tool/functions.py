@@ -13,8 +13,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 APP_NAME = "Void Linux Tweak Tool"
 APP_ID = "org.voidtweaktool.VoidTweakTool"
 
@@ -889,16 +890,36 @@ def open_url(url, user=None):
     """
     if not re.match(r"^https?://[^\s'\"]+$", url):
         return False, "not a web address"
+    # 1) the opener the launcher started inside the user's session (reliable: real environment, no PAM)
+    fifo = os.environ.get("VTT_OPEN_FIFO")
+    if fifo and os.path.exists(fifo):
+        import time
+        for attempt in range(5):  # the opener re-opens the pipe after each link: retry briefly
+            try:
+                handle = os.open(fifo, os.O_WRONLY | os.O_NONBLOCK)  # fails at once if nobody is listening
+                try:
+                    os.write(handle, (url + "\n").encode())
+                finally:
+                    os.close(handle)
+                log_info(f"asked the session opener to open {url} (its log: ~/.cache/void-tweak-tool/open.log)")
+                return True, "session"
+            except OSError as err:
+                if attempt == 4:
+                    log_warn(f"session opener not available ({err}); starting a browser directly")
+                time.sleep(0.1)
+    # 2) start a handler as the user ourselves
     tries = [["xdg-open", url], ["gio", "open", url]] + [[b, url] for b in BROWSERS]
     env = user_session_env(user)
     for cmd in tries:
         path = which(cmd[0])
         if not path:
             continue
+        errors = tempfile.TemporaryFile()
         try:
             proc = subprocess.Popen(as_user_cmd([path] + cmd[1:], user), env=env, stdin=subprocess.DEVNULL,
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        except OSError:
+                                    stdout=subprocess.DEVNULL, stderr=errors, start_new_session=True)
+        except OSError as err:
+            log_warn(f"{cmd[0]}: {err}")
             continue
         try:
             code = proc.wait(timeout=2.5)
@@ -907,6 +928,7 @@ def open_url(url, user=None):
         if code == 0:
             log_info(f"opened {url} with {cmd[0]}")
             return True, cmd[0]
-        log_debug(f"{cmd[0]} could not open {url} (exit {code})")
+        errors.seek(0)
+        log_warn(f"{cmd[0]} could not open {url} (exit {code}): {errors.read(400).decode('utf-8', 'replace').strip()}")
     log_warn(f"no way to open {url}: install xdg-utils or a web browser")
     return False, "no browser or URL handler found"
