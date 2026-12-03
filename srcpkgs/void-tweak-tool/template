@@ -1,8 +1,8 @@
 # Template file for 'void-tweak-tool'
 pkgname=void-tweak-tool
-version=1.2.0
+version=1.2.1
 revision=1
-_commit=5e34ad01fc996ed543f185b7857e8d8600682fd3
+_commit=af3da375dbd26f98eccd5d6d897655cb2870d72c
 build_style=gnu-makefile
 depends="python3 python3-gobject gtk4 polkit xbps pciutils xdg-utils"
 short_desc="Graphical tool to configure and maintain Void Linux"
@@ -11,7 +11,7 @@ license="GPL-3.0-or-later"
 homepage="https://github.com/aranmi-git/void-tweak-tool"
 distfiles="https://github.com/aranmi-git/void-tweak-tool/archive/${_commit}.tar.gz"
 wrksrc="void-tweak-tool-${_commit}"
-checksum=27dbeec5865e8d2782aa8f0da94d824920ff1151bd050d485d2e37885850a58e
+checksum=027a41954721ec1478b7a9d648deeb1604013874b83c653174b887bca7e9f6d7
 
 do_build() {
 	:
