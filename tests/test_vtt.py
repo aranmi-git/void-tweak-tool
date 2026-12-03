@@ -350,6 +350,146 @@ class Rices(unittest.TestCase):
         self.assertTrue(bash_ok(rices.install_steps("me/dots", result)))
         self.assertTrue(bash_ok(rices.restore_steps("me/dots")))
 
+    def test_theme_variants_not_mixed_in(self):
+        files = ["swayfx/.config/sway/config", "swayfx/.config/eww/eww.yuck", "zsh/.zshrc",
+                 "themes/vibe/.config/sway/theme", "themes/vibe/.config/eww/colors.scss"]
+        result = self.plan(files, "sway")
+        srcs = {s for s, _d in result["copies"]}
+        self.assertIn("/co/swayfx/.config/sway", srcs)
+        self.assertFalse(any("themes/vibe" in x for x in srcs))
+
+
+class RiceCheck(unittest.TestCase):
+    """Compatibility check: programs, SwayFX, Arch paths, systemd, wallpapers (pure, temp files only)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="vtt-rice-")
+        self.home = os.path.join(self.tmp, "home")
+        self.co = os.path.join(self.tmp, "co")
+        self.old = (fn.which, fn.repo_has, fn.user_home)
+        fn.which = lambda name: None
+        fn.repo_has = lambda name: name in {"swaybg", "mako", "foot", "polybar", "sxhkd"}
+        fn.user_home = lambda user=None: self.home
+
+    def tearDown(self):
+        fn.which, fn.repo_has, fn.user_home = self.old
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def put(self, rel, text):
+        full = os.path.join(self.co, rel)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return full
+
+    def test_sway_rice(self):
+        import rice_check
+        self.put(".config/sway/config", "blur enable\ncorner_radius 8\nexec waybar\nexec mako\n"
+                 "exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1\n"
+                 "exec systemctl --user start foo\nexec_always swaybg -i ~/pics/wall.png\n"
+                 "exec $HOME/bin/helper.sh\nexec $term\n")
+        self.put("bin/helper.sh", "#!/bin/sh\n")
+        plan = {"copies": [(os.path.join(self.co, ".config/sway"), self.home + "/.config/sway")]}
+        files = [".config/sway/config", "bin/helper.sh"]
+        result = rice_check.check(plan, "sway", files, self.co, self.home)
+        self.assertEqual(result["swap"], ("sway", "swayfx"))
+        self.assertTrue({"Waybar", "mako", "swaybg", "polkit-gnome"} <= set(result["packages"]))
+        self.assertIn((os.path.join(self.co, "bin/helper.sh"), self.home + "/bin/helper.sh"),
+                      result["extra_copies"])
+        olds = {o for _d, o, _n in result["patches"]}
+        self.assertTrue({"COMMENT:systemctl", "~/pics/wall.png",
+                         "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"} <= olds)
+        self.assertEqual(result["problems"], [])
+        self.assertEqual(rice_check.verdict(result)[0], "ok")
+        # applying the patches edits the copied file, but never through a link
+        shutil.copytree(os.path.join(self.co, ".config"), os.path.join(self.home, ".config"))
+        self.assertTrue(rice_check.apply_patches(result["patches"]))
+        with open(self.home + "/.config/sway/config", encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("# (systemd, not used on Void) exec systemctl", text)
+        self.assertIn("exec /usr/libexec/polkit-gnome-authentication-agent-1", text)
+        outside = self.put("outside.txt", "exec systemctl x\n")
+        os.remove(self.home + "/.config/sway/config")
+        os.symlink(outside, self.home + "/.config/sway/config")
+        rice_check.apply_patches(result["patches"])
+        with open(outside, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "exec systemctl x\n")
+
+    def test_shell_noise_is_ignored(self):
+        import rice_check
+        self.put("bspwm/bspwmrc", "#!/bin/sh\nrun() { pgrep -x $1 || $@ & }\nrun polybar\nsxhkd &\n"
+                 "cat <<EOF > /tmp/x\nsome words here\nEOF\ncase $1 in\n  a) foo ;;\nesac\n"
+                 "exec 8>${cache}/lock\nmyscript --flag\n")
+        plan = {"copies": [(os.path.join(self.co, "bspwm"), self.home + "/.config/bspwm")]}
+        result = rice_check.check(plan, "bspwm", ["bspwm/bspwmrc"], self.co, self.home)
+        self.assertEqual(result["problems"], [])
+        self.assertIn("sxhkd", result["packages"])
+        self.assertFalse(any("run" in n.split(": ")[-1].split(", ") for n in result["notes"]))  # a function
+        self.assertTrue(any("myscript" in n for n in result["notes"]))
+        self.assertFalse(any("EOF" in n or "some" in n for n in result["notes"]))
+
+    def test_no_start_file(self):
+        import rice_check
+        plan = {"copies": [(os.path.join(self.co, "kitty"), self.home + "/.config/kitty")]}
+        self.put("kitty/kitty.conf", "font_size 11\n")
+        result = rice_check.check(plan, "sway", ["kitty/kitty.conf"], self.co, self.home)
+        self.assertEqual(rice_check.verdict(result)[0], "bad")
+
+
+class Sessions(unittest.TestCase):
+    """Login screen entries and desktop removal."""
+
+    def setUp(self):
+        import sessions
+        self.sessions = sessions
+        mk = "[Desktop Entry]\nName={}\nExec={}\n"
+        write("/usr/share/wayland-sessions/sway.desktop", mk.format("Sway", "sway"))
+        write("/usr/share/wayland-sessions/void-install-sway.desktop",
+              mk.format("Sway (Void session)", "/usr/local/bin/void-session sway"))
+        write("/usr/share/xsessions/void-install-dwm.desktop",
+              mk.format("dwm (Void session)", "/usr/local/bin/dwm-session"))
+        write("/usr/share/xsessions/gone.desktop", mk.format("Gone", "not-a-real-program-xyz"))
+        for prog in ("/usr/bin/sway", "/usr/local/bin/void-session", "/usr/local/bin/dwm-session"):
+            write(prog, "#!/bin/sh\n")
+        self.old = fn.is_installed
+        fn.is_installed = lambda name: name in {"sway", "swaylock", "Waybar", "niri", "foot"}
+
+    def tearDown(self):
+        fn.is_installed = self.old
+        for kind in ("xsessions", "wayland-sessions"):
+            shutil.rmtree(os.path.join(ROOT, "usr/share", kind), ignore_errors=True)
+
+    def test_entries(self):
+        items = {e["file"]: e for e in self.sessions.entries({"/usr/share/wayland-sessions/sway.desktop": "sway"})}
+        self.assertEqual(items["sway.desktop"]["owner"], "sway")
+        self.assertEqual(items["void-install-sway.desktop"]["program"], "sway")
+        self.assertEqual(items["void-install-sway.desktop"]["desktop"], "sway")
+        self.assertIn("void-install.sh", self.sessions.origin(items["void-install-sway.desktop"]))
+        self.assertFalse(items["void-install-dwm.desktop"]["broken"])
+        self.assertTrue(items["gone.desktop"]["broken"])
+        self.assertFalse(items["sway.desktop"]["broken"])
+
+    def test_removal(self):
+        installed = self.sessions.installed_desktops()
+        self.assertEqual(set(installed), {"sway", "niri"})
+        packages = self.sessions.removal_packages("sway", installed)
+        self.assertIn("sway", packages)
+        self.assertNotIn("Waybar", packages)  # niri uses it too
+        self.assertNotIn("mesa-dri", packages)
+        steps = self.sessions.remove_desktop_steps("sway", self.sessions.entries({}), installed)
+        script = runner.build_script(steps)
+        self.assertIn("void-install-sway.desktop", script)
+        self.assertNotIn("dwm", script)
+        self.assertTrue(bash_ok(steps))
+
+    def test_hide_and_restore(self):
+        item = {e["file"]: e for e in self.sessions.entries({"/usr/share/wayland-sessions/sway.desktop": "sway"})}
+        hide = self.sessions.hide_lines(item["sway.desktop"])
+        self.assertTrue(any("noextract=/usr/share/wayland-sessions/sway.desktop" in x for x in hide))
+        self.assertFalse(any("noextract" in x for x in self.sessions.hide_lines(item["void-install-sway.desktop"])))
+        restore = self.sessions.restore_lines("wayland-sessions", "sway.desktop")
+        self.assertTrue(bash_ok([("hide", hide), ("restore", restore)]))
+
 
 class Links(unittest.TestCase):
     def test_session_opener_pipe(self):

@@ -91,27 +91,46 @@ def build(win):
                         on_done=lambda ok: ok and review(target, repo))
 
     def review(target, repo):
-        the_plan = rices.plan(repo, target)
+        win.notify("Checking the rice…")
+        ui.async_call(lambda: rices.with_check(rices.plan(repo, target), target, repo),
+                      lambda the_plan: the_plan and confirm_install(target, repo, the_plan))
+
+    def confirm_install(target, repo, the_plan):
+        import rice_check
         if not the_plan["copies"]:
             ui.message(win, "Nothing to install", "\n".join(the_plan["warnings"]))
             return
+        check = the_plan["check"]
+        kind, summary = rice_check.verdict(check)
         home_dir = fn.home
         lines = [f"  {dest.replace(home_dir, '~')}" for _src, dest in the_plan["copies"]]
-        text = (f"Packages: {' '.join(the_plan['packages']) or 'none'}\n\n"
-                f"Copied into your home ({len(lines)} items; anything already there is backed up first):\n"
-                + "\n".join(lines[:60]) + ("\n  …" if len(lines) > 60 else ""))
-        if the_plan["warnings"]:
-            text += "\n\nNotes:\n" + "\n".join(f"  • {w}" for w in the_plan["warnings"])
+        text = f"Compatibility: {summary}\n\n"
+        if check["problems"]:
+            text += "Will not work without your help:\n" + "\n".join(f"  ✗ {p}" for p in check["problems"]) + "\n\n"
+        notes = check["notes"] + the_plan["warnings"]
+        if notes:
+            text += "Fixed or noted for Void:\n" + "\n".join(f"  • {n}" for n in notes) + "\n\n"
+        text += (f"Packages: {' '.join(the_plan['packages']) or 'none'}\n\n"
+                 f"Copied into your home ({len(lines)} items; anything already there is backed up first):\n"
+                 + "\n".join(lines[:50]) + ("\n  …" if len(lines) > 50 else ""))
         steps = rices.install_steps(repo, the_plan)
-        GLib.idle_add(lambda: (runner.run_task(win, f"Install {repo}", steps, message=text,
-                                                on_done=lambda ok: finished(target, ok)), False)[1])
+
+        def done(ok):
+            if ok and check["patches"]:
+                changes = rice_check.apply_patches(check["patches"])
+                fn.log_info(f"applied {len(changes)} Void fixes to {repo}")
+            finished(target, ok)
+        runner.run_task(win, f"Install {repo}", steps, message=text, on_done=done,
+                        destructive=kind == "bad")
 
     def finished(target, ok):
         show()
         if ok:
             session = TARGETS[target]["title"]
             ui.message(win, "Rice installed",
-                       f"Log out and choose {session} at the login screen (or start it from a tty).\n\n"
+                       f"Log out and choose {session} at the login screen. If there is a '{session} (Void session)' "
+                       "entry, use that one: it starts the session with D-Bus and sound, which bars, tray icons "
+                       "and notifications need.\n\n"
                        "Wallpapers that came with the rice are in ~/Pictures/Wallpapers and show up on the "
                        "Wallpapers page. To go back, use 'Restore my files'.")
 

@@ -347,13 +347,14 @@ class PackageCard:
     """
 
     def __init__(self, win, title, description, packages, post_install=None,
-                 remove_packages=None, allow_remove=True, extra_widgets=None, pre_install=None):
+                 remove_packages=None, allow_remove=True, extra_widgets=None, pre_install=None, on_remove=None):
         self.win = win
         self.title = title
         self.packages = list(packages)
         self.post_install = post_install or []
         self.pre_install = pre_install  # list of (label, lines) or a callable returning one
         self.remove_packages = remove_packages or self.packages
+        self.on_remove = on_remove  # replaces the plain package removal (desktops remove their sessions too)
         self.widget = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.widget.add_css_class("vtt-card")
         self.widget.set_hexpand(True)
@@ -412,6 +413,9 @@ class PackageCard:
     def remove(self):
         """Remove the bundle's installed packages."""
         import runner
+        if self.on_remove:
+            self.on_remove()
+            return
         installed = [x for x in self.remove_packages if fn.is_installed(x)]
         if not installed:
             return

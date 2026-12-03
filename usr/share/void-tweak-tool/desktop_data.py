@@ -66,3 +66,36 @@ def post_install_lines():
     lines.append("echo 'Desktop installed. Pick a display manager on the Display manager page, or start "
                  "it from a tty.'")
     return lines
+
+
+# Programs a desktop's login entry starts, and the processes that show it is running.
+SESSION_BINS = {
+    "xfce": ["startxfce4", "xfce4-session"], "plasma": ["startplasma-x11", "startplasma-wayland", "plasmashell"],
+    "gnome": ["gnome-session", "gnome-shell"], "mate": ["mate-session"],
+    "cinnamon": ["cinnamon-session", "cinnamon-session-cinnamon", "cinnamon-session-cinnamon2d"],
+    "lxqt": ["startlxqt", "lxqt-session"], "lxde": ["startlxde", "lxsession"],
+    "budgie": ["budgie-desktop", "budgie-wm"], "enlightenment": ["enlightenment_start", "enlightenment"],
+    "i3": ["i3", "i3-with-shmlog"],
+    "bspwm": ["bspwm"], "openbox": ["openbox-session", "openbox"], "awesome": ["awesome"],
+    "qtile": ["qtile"], "herbstluftwm": ["herbstluftwm"], "sway": ["sway"], "niri": ["niri", "niri-session"],
+    "river": ["river"], "labwc": ["labwc"], "wayfire": ["wayfire"],
+}
+
+# Packages that also count as "this desktop is installed" (SwayFX replaces sway).
+ALT_MAIN = {"sway": ["swayfx"]}
+
+
+def entry(desktop_id):
+    """The DESKTOPS tuple for an id."""
+    return next(d for d in DESKTOPS if d[0] == desktop_id)
+
+
+def own_packages(desktop_id):
+    """A desktop's packages without the shared X11/Wayland/session bases."""
+    bases = set(X11_BASE + WAYLAND_BASE + SESSION_BASE)
+    return [p for p in entry(desktop_id)[4] if p not in bases]
+
+
+def main_package(desktop_id):
+    """The package that marks a desktop as installed (i3, kde-plasma, xfce4…)."""
+    return own_packages(desktop_id)[0]

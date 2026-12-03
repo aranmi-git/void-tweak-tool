@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026.12.03 — 1.3.0
+
+### Added
+- **Remove desktops and window managers** (Desktop page). Each installed desktop gets a Remove button. It removes that
+  desktop's own packages (and dependencies nothing else needs) plus its login entries. Programs another installed
+  desktop also uses (Waybar, foot, alacritty…) and the shared X11/Wayland/session basics stay. The desktop you are
+  logged in to cannot be removed.
+- **Login screen entries** (Desktop page). Every session from `/usr/share/xsessions` and `/usr/share/wayland-sessions`
+  is listed with where it came from: a package, void-install.sh's "(Void session)" entries, or added by hand.
+  - Remove any entry. A backup goes to `/var/lib/void-tweak-tool/sessions-removed`, and "Removed entries" restores it.
+  - Entries a package installed stay hidden after updates (an xbps `noextract` rule).
+  - Entries whose program is not installed are flagged, and "Remove broken entries" clears them in one go.
+- **Rice compatibility check** before installing a rice. It reads the configs' autostart lines and:
+  - installs the programs they start (Waybar, mako, swaybg, polkit agents…), not only the ones with a config folder;
+  - switches Sway to **SwayFX** when the rice uses blur, shadows or rounded corners (plain Sway refuses those lines
+    and stops at a blank screen);
+  - rewrites Arch-only paths (`/usr/lib/polkit-gnome/…`, `@sysconfdir@`), turns off `systemctl` lines and
+    `--systemd` flags;
+  - points missing wallpapers at your wallpaper from the Wallpapers page;
+  - copies scripts the config runs from outside `~/.config` (for example `~/bin/…`);
+  - shows a verdict ("Should work on Void", or what is still missing) before you confirm.
+
+### Fixed
+- Repositories with theme variants (szorfein's swayfx-themes) no longer mix a theme folder over the real config.
+- Fixes are never written through a symbolic link that leads outside your home folder.
+
 ## 2026.12.02 — 1.2.2
 
 ### Fixed

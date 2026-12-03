@@ -15,7 +15,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "1.2.2"
+VERSION = "1.3.0"
 APP_NAME = "Void Linux Tweak Tool"
 APP_ID = "org.voidtweaktool.VoidTweakTool"
 

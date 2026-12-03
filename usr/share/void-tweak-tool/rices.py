@@ -158,8 +158,9 @@ def plan_from_files(files, target, repo, home_dir, checkout):
             under = [f for f in files if not any(f.startswith(r + "/") for r in roots if r)]
         if any(h.startswith(root + "/") or not root for h in hits):
             chosen.append(root)
-        elif not _other_targets(under):
-            chosen.append(root)
+        elif not _other_targets(under) and not (hits and any(
+                f"/.config/{TARGETS[target]['app_dir']}/" in "/" + x for x in under)):
+            chosen.append(root)  # neutral root (shell configs…), but not a theme variant of this desktop
     targeted = [r for r in chosen if any(h.startswith(r + "/") if r else True for h in hits)]
     if len(targeted) > 1:
         # several variants for the same desktop: use the first, keep neutral roots
@@ -295,12 +296,40 @@ def plan(repo, target, user=None):
 
 # ── Step 3: install ──
 
+def with_check(the_plan, target, repo, user=None):
+    """Plan plus the compatibility check: extra packages, SwayFX swap, extra copies, fixes, problems."""
+    import rice_check
+    user = user or fn.sudo_username
+    checkout = repo_dir(repo, user)
+    result = rice_check.check(the_plan, target, list_files(checkout), checkout, fn.user_home(user))
+    merged = dict(the_plan)
+    packages = list(the_plan["packages"])
+    for package in result["packages"]:
+        if package not in packages:
+            packages.append(package)
+    if result["swap"]:
+        old, new = result["swap"]
+        packages = [new if p == old else p for p in packages]
+    merged["packages"] = packages
+    merged["swap"] = result["swap"]
+    merged["copies"] = list(the_plan["copies"]) + [c for c in result["extra_copies"]
+                                                    if c[1] not in {d for _s, d in the_plan["copies"]}]
+    merged["check"] = result
+    return merged
+
+
 def install_steps(repo, the_plan, user=None):
     """Install packages, back up what would be overwritten, copy the configs, write the manifest."""
     user = user or fn.sudo_username
     manifest = manifest_path(repo, user)
     missing = [p for p in the_plan["packages"] if not fn.is_installed(p)]
     steps = []
+    swap = the_plan.get("swap")
+    if swap and fn.is_installed(swap[0]) and not fn.is_installed(swap[1]):
+        old, new = swap
+        steps.append((f"Replace {old} with {new} (they cannot be installed together)",
+                      [f"xbps-remove -y {old}", fn.xi(new)]))
+        missing = [p for p in missing if p != new]
     if the_plan.get("dconf") and "dconf" not in missing and not fn.is_installed("dconf"):
         missing.append("dconf")
     if missing:
