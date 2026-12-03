@@ -74,7 +74,7 @@ def build(win):
         return widget
 
     def open_url(url):
-        fn.run_as_user(["xdg-open", url], detach=True)
+        ui.open_link(win, url)
 
     def start_install(target, repo):
         if repo in VOID_INSTALLERS:

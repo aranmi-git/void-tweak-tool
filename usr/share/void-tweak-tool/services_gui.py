@@ -143,15 +143,17 @@ def build(win):
         GLib.timeout_add(1500, lambda: (refresh_list(), False)[1])
 
     def refresh_list():
+        ui.async_call(services.all_service_rows, fill_list)
+
+    def fill_list(rows):
         child = listbox.get_first_child()
         while child:
             nxt = child.get_next_sibling()
             listbox.remove(child)
             child = nxt
-        rows = services.all_service_rows()
         if not rows:
             listbox.append(ui.label("No services found in /etc/sv.", css="vtt-dim"))
-        for data in rows:
+        for data in rows or []:
             listbox.append(make_row(*data))
 
     def refresh():

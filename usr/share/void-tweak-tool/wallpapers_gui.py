@@ -104,10 +104,15 @@ def build(win):
     def select(path):
         state["selected"] = path
         chosen.set_text(path)
-        try:
-            preview.set_paintable(Gdk.Texture.new_from_filename(wp.thumbnail(path, 768, 432) or path))
-        except GLib.Error:
-            preview.set_paintable(None)
+
+        def show_preview(thumb):
+            if state["selected"] != path or not thumb:
+                return
+            try:
+                preview.set_paintable(Gdk.Texture.new_from_filename(thumb))
+            except GLib.Error:
+                preview.set_paintable(None)
+        ui.async_call(lambda: wp.thumbnail(path, 768, 432), show_preview)
 
     def apply():
         path = state["selected"]

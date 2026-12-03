@@ -269,6 +269,36 @@ def message(win, title, text):
     dialog.present()
 
 
+def open_link(win, url):
+    """Open url in the user's browser; if nothing can, show it with a Copy button."""
+    def done(result):
+        ok, _how = result or (False, "")
+        if ok:
+            win.notify("Opening in your browser…")
+            return
+        dialog, box = _dialog_window(win, "Open link", 480)
+        box.append(label("No browser could be opened (Void does not install xdg-utils by default). "
+                         "Copy the link, or install xdg-utils and a browser:", wrap=True))
+        field = entry(url)
+        field.set_editable(False)
+        box.append(field)
+        buttons = hbox()
+        buttons.set_halign(Gtk.Align.END)
+        copy = button("Copy link", css="suggested-action")
+
+        def do_copy():
+            dialog.get_clipboard().set(url)
+            win.notify("Link copied")
+            dialog.close()
+        copy.connect("clicked", lambda *_: do_copy())
+        buttons.append(button("Close", dialog.close))
+        buttons.append(copy)
+        box.append(buttons)
+        dialog.present()
+    win.notify("Opening…", 2)
+    async_call(lambda: fn.open_url(url), done)
+
+
 def show_text(win, title, text, width=760, height=520):
     """Read-only window with a block of text (logs, lists)."""
     dialog = Gtk.Window(title=title, transient_for=win, modal=False)

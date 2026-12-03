@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026.12.02 — 1.2.1
+
+### Fixed
+- **"Open on GitHub" did nothing**: Void does not install xdg-utils, and failures were silent. Links now try xdg-open,
+  `gio open` and any installed browser (as you, never as root), and show the link with a Copy button if nothing works.
+  xdg-utils is now a dependency.
+- **Sluggish window**:
+  - GTK uses the hardware renderer again (it was forced to slow software rendering on Wayland; `VTT_RENDERER=cairo` brings that back if needed).
+  - Pages re-read the system only after a task ran (or after a minute), not on every click.
+  - The package list is re-read only when xbps's database changes.
+  - All service states come from one `sv` call, in the background.
+  - Network details and wallpaper previews load in the background.
+  - Task output is drawn in batches instead of line by line.
+- Commands run as you now find `runuser` even when `/usr/sbin` is not in PATH.
+
 ## 2026.12.02 — 1.2.0
 
 ### New

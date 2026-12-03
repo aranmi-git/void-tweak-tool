@@ -134,7 +134,25 @@ def _start(win, title, steps, on_done):
         buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False)))
     dialog.present()
 
-    def append(line):
+    pending_lines = []
+
+    def queue(line):
+        pending_lines.append(line)
+        return False
+
+    def flush():
+        if pending_lines:
+            batch = pending_lines[:]
+            pending_lines.clear()
+            for line in batch:
+                append(line, scroll=False)
+            view.scroll_to_mark(buf.get_insert(), 0, False, 0, 0)
+        return True
+
+    flush_source = GLib.timeout_add(80, flush)
+    dialog.connect("destroy", lambda *_: GLib.source_remove(flush_source) if flush_source else None)
+
+    def append(line, scroll=True):
         end = buf.get_end_iter()
         if line.startswith("==> "):
             buf.insert_with_tags(end, line + "\n", tag_step)
@@ -143,8 +161,9 @@ def _start(win, title, steps, on_done):
             buf.insert_with_tags(end, line + "\n", tag_err)
         else:
             buf.insert(end, line + "\n")
-        view.scroll_to_mark(buf.get_insert(), 0, False, 0, 0)
         buf.place_cursor(buf.get_end_iter())
+        if scroll:
+            view.scroll_to_mark(buf.get_insert(), 0, False, 0, 0)
         return False
 
     def finish(code, started):
@@ -152,7 +171,9 @@ def _start(win, title, steps, on_done):
         _busy = False
         spinner.stop()
         seconds = int(time.time() - started)
-        fn.invalidate_pkg_cache()
+        flush()
+        fn.invalidate_pkg_cache(force=True)
+        win.task_generation = getattr(win, "task_generation", 0) + 1
         if code == 0:
             status.set_markup(f"<b>{GLib.markup_escape_text(title)}</b> — finished in {seconds}s ✓")
             fn.log_success(f"{title} finished")
@@ -182,7 +203,7 @@ def _start(win, title, steps, on_done):
             proc = subprocess.Popen(["bash", path], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     stdin=subprocess.DEVNULL, env=env)
         except OSError as err:
-            GLib.idle_add(append, f"ERROR: could not start bash: {err}")
+            GLib.idle_add(queue, f"ERROR: could not start bash: {err}")
             GLib.idle_add(finish, 127, started)
             return
         pending = b""
@@ -195,9 +216,9 @@ def _start(win, title, steps, on_done):
                 raw, pending = pending.split(b"\n", 1)
                 # xbps redraws download progress with \r: keep only the final state of the line
                 text = raw.decode("utf-8", "replace").split("\r")[-1]
-                GLib.idle_add(append, text)
+                GLib.idle_add(queue, text)
         if pending:
-            GLib.idle_add(append, pending.decode("utf-8", "replace").split("\r")[-1])
+            GLib.idle_add(queue, pending.decode("utf-8", "replace").split("\r")[-1])
         GLib.idle_add(finish, proc.wait(), started)
 
     threading.Thread(target=worker, daemon=True).start()

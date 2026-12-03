@@ -19,7 +19,7 @@ ACTION="install"
 DEPS=1
 SERVICES=1
 PREFIX="${PREFIX:-/usr}"
-DEPENDENCIES="python3 python3-gobject gtk4 polkit pciutils make"
+DEPENDENCIES="python3 python3-gobject gtk4 polkit pciutils xdg-utils make"
 
 if [ -t 1 ]; then
     GREEN=$(printf '\033[32m'); CYAN=$(printf '\033[36m'); RED=$(printf '\033[31m')

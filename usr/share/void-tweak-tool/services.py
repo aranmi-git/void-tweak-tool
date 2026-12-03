@@ -61,8 +61,9 @@ def all_service_rows():
     """[(name, enabled, state, detail)] for /etc/sv, enabled first."""
     rows = []
     enabled = set(fn.enabled_services())
+    states = fn.all_service_states()
     for name in fn.available_services():
-        state, raw = fn.service_status(name) if name in enabled else ("off", "")
+        state, raw = states.get(name, ("fail", "")) if name in enabled else ("off", "")
         _word, pid, secs = parse_sv_status(raw)
         detail = ""
         if pid:

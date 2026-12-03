@@ -116,14 +116,23 @@ def build(win):
             else:
                 ui.set_pill(status, "not installed", "off")
             btn.set_sensitive(mid != current)
-        state = firewall_status()
-        ui.set_pill(fw_status, state, {"active": "ok", "inactive": "warn"}.get(state, "off"))
-        fw_on.set_sensitive(state != "active")
-        fw_off.set_sensitive(state == "active")
-        rules.set_text(fn.output(["ufw", "status", "numbered"]) if state == "active" else "")
+        def collect():
+            state = firewall_status()
+            return (state, fn.output(["ufw", "status", "numbered"]) if state == "active" else "",
+                    fn.output(["ip", "-brief", "address"]) or "ip not available")
+
+        def show(data):
+            if not data:
+                return
+            state, rule_text, iface_text = data
+            ui.set_pill(fw_status, state, {"active": "ok", "inactive": "warn"}.get(state, "off"))
+            fw_on.set_sensitive(state != "active")
+            fw_off.set_sensitive(state == "active")
+            rules.set_text(rule_text)
+            ifaces.set_text(iface_text)
         dns.set_text("\n".join(x for x in fn.read_lines("/etc/resolv.conf") if x and not x.startswith("#"))
                      or "empty")
-        ifaces.set_text(fn.output(["ip", "-brief", "address"]) or "ip not available")
+        ui.async_call(collect, show)
 
     outer.vtt_refresh = refresh
     refresh()

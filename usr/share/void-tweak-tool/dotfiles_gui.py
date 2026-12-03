@@ -120,7 +120,8 @@ def build(win):
     hsec.append(ui.row("Zsh", "Plugins and a starter ~/.zshrc are on the Shells page.",
                        ui.button("Open Shells page", lambda: win.show_page("shells"))))
 
-    star_combo = ui.dropdown(df.starship_presets())
+    star_combo = ui.dropdown(df.STARSHIP_FALLBACK)
+    ui.async_call(df.starship_presets, lambda names: names and ui.dropdown_set_items(star_combo, names))
     star_btn = ui.button("Apply", lambda: apply_starship())
     hsec.append(ui.row("Starship prompt", "Writes ~/.config/starship.toml from a built-in preset. Nerd Font presets "
                        "need a Nerd Font (Appearance → Coding fonts).", star_combo, star_btn))

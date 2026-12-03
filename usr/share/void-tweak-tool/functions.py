@@ -14,7 +14,7 @@ import shutil
 import subprocess
 import sys
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 APP_NAME = "Void Linux Tweak Tool"
 APP_ID = "org.voidtweaktool.VoidTweakTool"
 
@@ -346,13 +346,27 @@ def is_wayland():
 # ── XBPS ────────────────────────────────────────────────────
 
 _pkg_cache = None
+_pkg_stamp = None
+
+
+def _pkgdb_stamp():
+    """Modification time of xbps's package database (changes on every install/remove)."""
+    stamps = []
+    for path in glob.glob(p("/var/db/xbps/pkgdb-*.plist")):
+        try:
+            stamps.append(os.stat(path).st_mtime_ns)
+        except OSError:
+            pass
+    return tuple(stamps) or None
 
 
 def installed_packages(refresh=False):
-    """Dict name -> version of installed packages (cached)."""
-    global _pkg_cache
-    if _pkg_cache is not None and not refresh:
+    """Dict name -> version of installed packages. Re-read only when the package database changed."""
+    global _pkg_cache, _pkg_stamp
+    stamp = _pkgdb_stamp()
+    if _pkg_cache is not None and not refresh and (stamp is None or stamp == _pkg_stamp):
         return _pkg_cache
+    _pkg_stamp = stamp
     pkgs = {}
     rc, out = run(["xbps-query", "-l"], timeout=60)
     if rc == 0:
@@ -365,10 +379,11 @@ def installed_packages(refresh=False):
     return pkgs
 
 
-def invalidate_pkg_cache():
-    """Forget the installed-packages cache after an xbps transaction."""
+def invalidate_pkg_cache(force=False):
+    """Forget the package cache. Cheap: without force it is only dropped when xbps's database changed."""
     global _pkg_cache
-    _pkg_cache = None
+    if force or _pkgdb_stamp() is None or _pkgdb_stamp() != _pkg_stamp:
+        _pkg_cache = None
 
 
 def split_pkgver(pkgver):
@@ -514,6 +529,25 @@ def service_status(name):
     if word in ("run", "down", "finish"):
         return word, line
     return "fail", line
+
+
+def all_service_states():
+    """{name: (state, raw line)} for every enabled service, from a single sv call."""
+    names = enabled_services()
+    if not names:
+        return {}
+    directory = runsvdir()
+    rc, out = run(["sv", "status"] + [f"{directory}/{n}" for n in names], timeout=15)
+    states = {}
+    for line in out.splitlines():
+        match = re.match(r"^(\w+): ([^:]+):", line)
+        if match:
+            name = os.path.basename(match.group(2).rstrip("/"))
+            word = match.group(1)
+            states[name] = (word if word in ("run", "down", "finish") else "fail", line)
+    for name in names:
+        states.setdefault(name, ("fail", ""))
+    return states
 
 
 def sv_enable_cmd(name, start=True):
@@ -795,7 +829,9 @@ def as_user_cmd(cmd, user=None):
     """Prefix a command list so it runs as the real user when we are root."""
     user = user or sudo_username
     if is_root() and user != "root":
-        return ["runuser", "-u", user, "--", *cmd]
+        # absolute path: the user environment's PATH may not contain /usr/sbin
+        runuser = shutil.which("runuser", path="/usr/sbin:/usr/bin:/sbin:/bin") or "runuser"
+        return [runuser, "-u", user, "--", *cmd]
     return list(cmd)
 
 
@@ -839,3 +875,38 @@ def write_user_file(path, content, user=None, backup=True, mode=None):
         os.chmod(path, mode)
     chown_to_user(path, user)
     log_success(f"wrote {path}")
+
+
+BROWSERS = ["firefox", "librewolf", "chromium", "brave-browser", "brave", "vivaldi-stable", "google-chrome-stable",
+            "qutebrowser", "falkon", "epiphany", "midori", "netsurf-gtk"]
+
+
+def open_url(url, user=None):
+    """Open a web page in the user's browser, as the user. Returns (ok, how). Blocks up to ~2.5 s per try.
+
+    Void does not install xdg-utils by default, so xdg-open is often missing: fall back to `gio open`
+    (part of GLib, always present with GTK) and then to any installed browser.
+    """
+    if not re.match(r"^https?://[^\s'\"]+$", url):
+        return False, "not a web address"
+    tries = [["xdg-open", url], ["gio", "open", url]] + [[b, url] for b in BROWSERS]
+    env = user_session_env(user)
+    for cmd in tries:
+        path = which(cmd[0])
+        if not path:
+            continue
+        try:
+            proc = subprocess.Popen(as_user_cmd([path] + cmd[1:], user), env=env, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            continue
+        try:
+            code = proc.wait(timeout=2.5)
+        except subprocess.TimeoutExpired:
+            code = 0  # still running: a browser that stays in the foreground
+        if code == 0:
+            log_info(f"opened {url} with {cmd[0]}")
+            return True, cmd[0]
+        log_debug(f"{cmd[0]} could not open {url} (exit {code})")
+    log_warn(f"no way to open {url}: install xdg-utils or a web browser")
+    return False, "no browser or URL handler found"

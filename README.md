@@ -6,7 +6,7 @@ It is a Void Linux remake of [ArchLinux Tweak Tool](https://github.com/kirodubes
 
 ## Install
 
-Requires Void Linux (glibc or musl) and a graphical session. Each method below installs the dependencies (`python3 python3-gobject gtk4 polkit pciutils make`), copies the tool to `/usr`, and enables `dbus` and `polkitd` if they are off.
+Requires Void Linux (glibc or musl) and a graphical session. Each method below installs the dependencies (`python3 python3-gobject gtk4 polkit pciutils xdg-utils make`), copies the tool to `/usr`, and enables `dbus` and `polkitd` if they are off.
 
 ### One line with curl
 
@@ -52,7 +52,7 @@ cd void-tweak-tool && git pull && sudo ./install.sh
 ### Manual (make)
 
 ```sh
-sudo xbps-install -S python3 python3-gobject gtk4 polkit pciutils make
+sudo xbps-install -S python3 python3-gobject gtk4 polkit pciutils xdg-utils make
 git clone https://github.com/aranmi-git/void-tweak-tool.git && cd void-tweak-tool
 sudo make install
 sudo ln -s /etc/sv/polkitd /var/service/    # if polkitd is not enabled yet

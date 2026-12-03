@@ -4,6 +4,7 @@
 """Window, sidebar and lazy page loading."""
 
 import importlib
+import time
 import traceback
 
 import gi
@@ -47,6 +48,8 @@ class MainWindow(Gtk.ApplicationWindow):
         self.set_default_size(1180, 780)
         self.set_icon_name("void-tweak-tool")
         self._built = {}
+        self._refreshed = {}      # page id -> (task generation, time) of its last refresh
+        self.task_generation = 0  # bumped by the runner after every task
         self._toast_source = None
 
         provider = Gtk.CssProvider()
@@ -155,10 +158,13 @@ class MainWindow(Gtk.ApplicationWindow):
                 box.append(ui.label(traceback.format_exc(), css="vtt-mono", wrap=True, selectable=True))
             self._built[page_id] = widget
             self.stack.add_named(widget, page_id)
+            self._refreshed[page_id] = (self.task_generation, time.monotonic())
         else:
             widget = self._built[page_id]
             refresh = getattr(widget, "vtt_refresh", None)
-            if callable(refresh):
+            generation, when = self._refreshed.get(page_id, (-1, 0))
+            if callable(refresh) and (generation != self.task_generation or time.monotonic() - when > 60):
+                self._refreshed[page_id] = (self.task_generation, time.monotonic())
                 refresh()
         self.stack.set_visible_child_name(page_id)
 
