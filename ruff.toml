@@ -3,3 +3,6 @@ target-version = "py310"
 [lint]
 select = ["E", "F", "W", "B"]
 ignore = ["B008", "B023"]
+
+[lint.per-file-ignores]
+"usr/share/void-tweak-tool/rices_data.py" = ["E501"]

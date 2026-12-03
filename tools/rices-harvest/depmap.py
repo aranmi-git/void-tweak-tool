@@ -1,0 +1,23 @@
+# config folder name (under ~/.config) -> Void package(s)
+DEPMAP = {
+ "i3": ["i3"], "i3blocks": ["i3blocks"], "i3status": ["i3status"], "i3status-rust": ["i3status-rust"], "bspwm": ["bspwm"], "sxhkd": ["sxhkd"],
+ "openbox": ["openbox"], "awesome": ["awesome"], "qtile": ["qtile"], "herbstluftwm": ["herbstluftwm"], "sway": ["sway"],
+ "niri": ["niri"], "river": ["river"], "labwc": ["labwc"], "wayfire": ["wayfire"], "dwm": [], "xfce4": ["xfce4"],
+ "lxqt": ["lxqt"], "cinnamon": ["cinnamon-all"], "budgie-desktop": ["budgie-desktop"], "polybar": ["polybar"],
+ "waybar": ["Waybar"], "eww": ["eww"], "quickshell": ["quickshell"], "tint2": ["tint2"], "yambar": ["yambar"], "lemonbar": ["lemonbar-xft"],
+ "picom": ["picom"], "compton": ["picom"], "rofi": ["rofi"], "wofi": ["wofi"], "fuzzel": ["fuzzel"], "tofi": ["tofi"], "dmenu": ["dmenu"],
+ "jgmenu": ["jgmenu"], "dunst": ["dunst"], "mako": ["mako"], "swaync": ["SwayNotificationCenter"], "swaylock": ["swaylock"],
+ "swayidle": ["swayidle"], "kanshi": ["kanshi"], "wlogout": ["wlogout"], "alacritty": ["alacritty"], "kitty": ["kitty"],
+ "foot": ["foot"], "wezterm": ["wezterm"], "ghostty": ["ghostty"], "st": ["st"], "urxvt": ["rxvt-unicode"], "termite": [],
+ "xfce4-terminal": ["xfce4-terminal"], "terminator": ["terminator"], "tilix": ["tilix"], "nvim": ["neovim"], "helix": ["helix"],
+ "zathura": ["zathura", "zathura-pdf-mupdf"], "mpv": ["mpv"], "cava": ["cava"], "btop": ["btop"], "htop": ["htop"],
+ "fastfetch": ["fastfetch"], "neofetch": [], "ranger": ["ranger"], "yazi": ["yazi"], "lf": ["lf"], "nnn": ["nnn"],
+ "thunar": ["Thunar"], "pcmanfm": ["pcmanfm"], "nemo": ["nemo"], "ncmpcpp": ["ncmpcpp"], "mpd": ["mpd"], "rmpc": ["rmpc"],
+ "fish": ["fish-shell"], "zsh": ["zsh"], "tmux": ["tmux"], "starship.toml": ["starship"], "conky": ["conky"],
+ "flameshot": ["flameshot"], "Kvantum": ["kvantum"], "qt5ct": ["qt5ct"], "qt6ct": ["qt6ct"], "nwg-look": ["nwg-look"],
+ "matugen": ["matugen"], "wal": ["pywal"], "wallust": [], "swww": ["swww"], "feh": ["feh"], "nitrogen": ["nitrogen"],
+ "lazygit": ["lazygit"], "bat": ["bat"], "eza": ["eza"], "gtklock": ["gtklock"], "nwg-dock": [], "nwg-drawer": [],
+ "ulauncher": ["ulauncher"], "plank": ["plank"], "copyq": ["CopyQ"], "kdeglobals": [], "zellij": ["zellij"], "imv": ["imv"],
+ "swayimg": ["swayimg"], "satty": ["satty"], "swappy": ["swappy"], "wpaperd": ["wpaperd"], "waypaper": [],
+ "hypr": [], "ags": [], "dconf": ["dconf"], "gtk-3.0": [], "gtk-4.0": [], "xsettingsd": ["xsettingsd"], "sxiv": ["sxiv"], "nsxiv": ["nsxiv"],
+}

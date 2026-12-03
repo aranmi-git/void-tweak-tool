@@ -107,6 +107,7 @@ Useful options: `void-tweak-tool --page services` opens one page directly, and `
 | ![Repositories](docs/screenshots/repos.png) | ![Kernels](docs/screenshots/kernels.png) |
 | ![Display manager](docs/screenshots/dm.png) | ![Task window](docs/screenshots/task-window.png) |
 | ![Wallpapers](docs/screenshots/wallpapers.png) | ![Dotfiles](docs/screenshots/dotfiles.png) |
+| ![Rices](docs/screenshots/rices.png) | |
 
 ## Pages
 
@@ -126,6 +127,7 @@ Useful options: `void-tweak-tool --page services` opens one page directly, and `
 | **Packages** | Repo search with multi-select install/remove. Export and import your manually installed list (`xbps-query -m`). Hold/release (`xbps-pkgdb -m hold`). |
 | **Performance** | zram through zramen (size and algorithm in `/etc/sv/zramen/conf`), earlyoom, swappiness (`/etc/sysctl.d`), tlp *or* power-profiles-daemon, thermald, weekly fstrim through cronie. |
 | **Repositories** | Toggles for nonfree, multilib, multilib-nonfree and debug. Mirror picker from xmirror's list, with a speed test. Applied the documented way (copy to `/etc/xbps.d`, rewrite the URL, sync). ignorepkg editor. |
+| **Rices** | The 5 most-starred GitHub rices per desktop and window manager, updated within the past year: 79 in all. **Install** downloads the rice, reads its layout (a `$HOME` mirror, stow packages, a plain config folder or a theme pack), installs the Void packages for the configs it finds, then copies everything into your home. Existing files are moved aside first, and **Restore my files** puts them back. Rices that keep desktop settings in dconf (GNOME, Cinnamon) get those loaded after your current settings are saved. Serpantinum and iNiR run their own installers, which support Void, in a terminal. The rice's own Arch install scripts are never run. |
 | **Services** | Quick setups: session basics, PipeWire (exactly as the Void handbook describes), Bluetooth, CUPS, chrony, cronie, sshd, Avahi. Full `/etc/sv` list with enable switch and start/stop/restart. Asks before stopping critical services. |
 | **Shells** | Change login shell (`chsh`). Zsh with plugins, fish, bash-completion, starship. Optional starter `~/.zshrc` with xbps aliases. |
 | **Software** | Curated apps by category (browsers, office, media, graphics, dev incl. Docker and libvirt with their services and groups, system tools, gaming with Steam/Wine on multilib). Flatpak + Flathub. Restricted packages: sets up `~/void-packages` with `XBPS_ALLOW_RESTRICTED=yes` and builds and installs a package with xbps-src. |
@@ -156,6 +158,24 @@ The repository bundles only images we may redistribute. Everything else is downl
 | Download | Colour themes from catppuccin, dracula, rose-pine, folke/tokyonight.nvim, alacritty/alacritty-theme, kovidgoyal/kitty-themes, nordtheme | MIT / Apache-2.0 / GPL-3.0 |
 | Download | GRUB themes from catppuccin, dracula, rose-pine, oSoWoSo | MIT / CC-BY-4.0 |
 | Download | kickstart.nvim, LazyVim starter, gpakosz/.tmux | MIT / Apache-2.0 / MIT |
+
+## How the rice list was made
+
+The list was built on 2026-12-02. Candidates came from GitHub repository search (topics such as dotfiles, rice, ricing and unixporn, plus per-desktop names) and from code search for each desktop's own config files. A repository stays only if:
+- it was updated since 2025-12-02 and has at least 5 stars;
+- it really contains a config for that desktop (e.g. `i3/config`, Plasma's panel layout, `lxqt/panel.conf`);
+- it isn't a Nix-only setup, software project, distro build tree or Docker image.
+
+The full-desktop candidates were then reviewed by hand. Full desktops have few public rices, so some have fewer than five:
+
+| | Rices |
+|---|---|
+| i3, bspwm, Openbox, awesome, Qtile, herbstluftwm, Sway, niri, river, labwc, Wayfire, Xfce, Plasma, GNOME | 5 each |
+| Cinnamon | 3 |
+| LXQt | 2 |
+| MATE, LXDE, Budgie, Enlightenment | none found |
+
+Hyprland is not in Void's repositories, so Hyprland-only rices (end-4, caelestia, JaKooLit…) are not listed. `tools/rices-harvest/` rebuilds the list.
 
 ## What changed from ATT
 

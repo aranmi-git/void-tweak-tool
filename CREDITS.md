@@ -43,3 +43,9 @@ The license is shown before anything is downloaded.
 - [nvim-lua/kickstart.nvim](https://github.com/nvim-lua/kickstart.nvim): MIT
 - [LazyVim/starter](https://github.com/LazyVim/starter): Apache-2.0
 - [gpakosz/.tmux](https://github.com/gpakosz/.tmux): MIT (WTFPL v2 dual-licensed)
+
+## Rices (downloaded on request, never bundled)
+
+The Rices page links to and downloads public GitHub repositories chosen by popularity. They are copied into
+your home folder only when you choose to, under each repository's own license (shown on the page; several
+have no license, which means the author keeps all rights: they are for your personal use).

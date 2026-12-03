@@ -14,7 +14,7 @@ import shutil
 import subprocess
 import sys
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 APP_NAME = "Void Linux Tweak Tool"
 APP_ID = "org.voidtweaktool.VoidTweakTool"
 

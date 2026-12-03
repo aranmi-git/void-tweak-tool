@@ -282,6 +282,75 @@ class Personalisation(unittest.TestCase):
         self.assertTrue(bash_ok(wp.login_background_steps("/usr/share/x y/a.png")))
 
 
+class Rices(unittest.TestCase):
+    """Layout reading for rice repositories (pure, no network)."""
+
+    def plan(self, files, target, repo="me/dots"):
+        import rices
+        return rices.plan_from_files(files, target, repo, "/h", "/co")
+
+    def dests(self, result):
+        return {d for _s, d in result["copies"]}
+
+    def test_catalogue(self):
+        from rices_data import DEPMAP, RICES, TARGETS
+        self.assertEqual(set(RICES), set(TARGETS))
+        for rows in RICES.values():
+            self.assertLessEqual(len(rows), 5)
+            self.assertEqual([r["stars"] for r in rows], sorted((r["stars"] for r in rows), reverse=True))
+            for row in rows:
+                self.assertGreaterEqual(row["pushed"], "2025-12-02", row["repo"])
+        self.assertTrue(all(isinstance(v, list) for v in DEPMAP.values()))
+
+    def test_home_mirror(self):
+        files = [".config/sway/config", ".config/waybar/config", ".zshrc", ".gitignore", "README.md",
+                 "wallpapers/a.png", ".local/bin/tool"]
+        result = self.plan(files, "sway")
+        self.assertEqual(self.dests(result), {"/h/.config/sway", "/h/.config/waybar", "/h/.zshrc",
+                                              "/h/Pictures/Wallpapers/dots/wallpapers", "/h/.local/bin/tool"})
+        self.assertIn("Waybar", result["packages"])
+        self.assertEqual(result["packages"][0], "sway")
+
+    def test_config_root_and_variants(self):
+        files = ["config/bspwm/bspwmrc", "config/polybar/config.ini", "screenshots/1.png", "install.sh"]
+        result = self.plan(files, "bspwm")
+        self.assertEqual(self.dests(result), {"/h/.config/bspwm", "/h/.config/polybar"})
+        self.assertTrue(any("install script" in w for w in result["warnings"]))
+        variants = ["kde/.config/plasma-org.kde.plasma.desktop-appletsrc", "kde/.config/kdeglobals",
+                    "niri/.config/niri/config.kdl", "shell/.config/fish/config.fish"]
+        result = self.plan(variants, "niri")
+        self.assertEqual(self.dests(result), {"/h/.config/niri", "/h/.config/fish"})
+
+    def test_other_desktops_not_installed(self):
+        files = [".config/sway/config", ".config/bspwm/bspwmrc", ".config/i3/config", ".config/i3status/config"]
+        packages = self.plan(files, "sway")["packages"]
+        self.assertNotIn("bspwm", packages)
+        self.assertNotIn("i3", packages)
+        self.assertIn("i3status", packages)
+
+    def test_theme_pack_and_dconf(self):
+        files = ["gtk/Tahoe-Dark/gtk-3.0/gtk.css", "gtk/Tahoe-Dark/index.theme", "icons/Tahoe/index.theme",
+                 "plasma/look-and-feel/org.x.dark/metadata.json", "schemes/Dark.colors", "dconf/gnome-all.dconf",
+                 "config/etc/dracut.conf.d/x.conf"]
+        result = self.plan(files, "gnome")
+        self.assertEqual(self.dests(result), {"/h/.local/share/themes/Tahoe-Dark", "/h/.local/share/icons/Tahoe",
+                                              "/h/.local/share/plasma/look-and-feel/org.x.dark",
+                                              "/h/.local/share/color-schemes/Dark.colors"})
+        self.assertEqual(result["dconf"], ["/co/dconf/gnome-all.dconf"])
+
+    def test_wayfire_single_file(self):
+        result = self.plan(["wayfire.ini", "mako/config", "README.md"], "wayfire")
+        self.assertIn("/h/.config/wayfire.ini", self.dests(result))
+
+    def test_scripts(self):
+        import rices
+        self.assertTrue(bash_ok(rices.download_steps("me/dots")))
+        result = self.plan([".config/sway/config", "dconf/gnome.dconf"], "gnome")
+        result["dconf"] = ["/co/dconf/gnome.dconf"]
+        self.assertTrue(bash_ok(rices.install_steps("me/dots", result)))
+        self.assertTrue(bash_ok(rices.restore_steps("me/dots")))
+
+
 if __name__ == "__main__":
     try:
         unittest.main(verbosity=2)

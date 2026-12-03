@@ -30,6 +30,7 @@ PAGES = [
     ("packages", "Packages", "packages_gui"),
     ("performance", "Performance", "performance_gui"),
     ("repos", "Repositories", "repos_gui"),
+    ("rices", "Rices", "rices_gui"),
     ("services", "Services", "services_gui"),
     ("shells", "Shells", "shell_gui"),
     ("software", "Software", "software_gui"),

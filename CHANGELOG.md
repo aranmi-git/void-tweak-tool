@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026.12.02 — 1.2.0
+
+### New
+- **Rices page:** the 5 most-starred rices (updated within the past year) for each desktop and window manager in VTT, 79 in all.
+  Install = download → read layout → install the Void packages its configs need → back up → copy. Restore puts your files back.
+- Theme packs (GTK, icons, cursors, Plasma global themes, colour schemes, window decorations) install into `~/.local/share`.
+- dconf-based desktops (GNOME, Cinnamon): rice settings are loaded after your current settings are dumped; restore resets and reloads them.
+- Serpantinum and iNiR run their own Void-capable installers in a terminal, as you.
+- Wallpapers that ship with a rice land in `~/Pictures/Wallpapers/<rice>` and appear on the Wallpapers page.
+
+### Technical Details
+- `tools/rices-harvest/` holds the scripts that build the list. Every pick's install plan was checked against its real repository listing.
+
 ## 2026.12.02 — 1.1.0
 
 ### New

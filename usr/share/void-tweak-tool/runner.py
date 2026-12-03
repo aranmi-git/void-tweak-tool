@@ -237,3 +237,17 @@ def open_in_terminal(win, command, title="Void Linux Tweak Tool"):
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError as err:
         ui.message(win, "Could not open terminal", str(err))
+
+
+def open_in_terminal_as_user(win, command, cwd=None):
+    """Interactive command in a terminal running as the real user (installers that call sudo themselves)."""
+    term = find_terminal()
+    if not term:
+        ui.message(win, "No terminal found", "Install a terminal emulator, then run this yourself:\n\n"
+                   + (f"cd {cwd} && " if cwd else "") + command)
+        return
+    name, args = term
+    shell = (f"cd {fn.shell_quote(cwd)} && " if cwd else "") + f"{command}; echo; read -rp 'Press Enter to close… ' _"
+    rc, out = fn.run_as_user([name, *args, "bash", "-c", shell], detach=True)
+    if rc != 0:
+        ui.message(win, "Could not open terminal", out)
