@@ -68,8 +68,8 @@ def build(win):
         buttons.set_halign(Gtk.Align.END)
         widget.append(buttons)
         installed = rices.is_installed(repo)
-        ui.set_pill(status, "installed" if installed else ("downloaded" if rices.is_downloaded(repo) else "not installed"),
-                    "ok" if installed else "off")
+        label = "installed" if installed else ("downloaded" if rices.is_downloaded(repo) else "not installed")
+        ui.set_pill(status, label, "ok" if installed else "off")
         restore.set_sensitive(installed)
         return widget
 

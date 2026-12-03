@@ -6,3 +6,4 @@ ignore = ["B008", "B023"]
 
 [lint.per-file-ignores]
 "usr/share/void-tweak-tool/rices_data.py" = ["E501"]
+"tools/rices-harvest/*.py" = ["E501", "E401", "E702", "B007", "B905", "F401"]
